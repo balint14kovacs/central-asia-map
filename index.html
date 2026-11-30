@@ -2846,6 +2846,47 @@
         }, 3200);
     }
     </script>
+<!-- FELHASZNÁLT FORRÁSOK fül és modal (önálló, beilleszthető blokk) -->
+<div id="forrasok-tab-wrap" style="position:fixed;right:16px;bottom:16px;z-index:9999;font-family:system-ui,-apple-system,sans-serif;">
+  <button id="forrasok-open-btn" type="button" onclick="toggleForrasokModal(true)" style="background:#111827;color:#f9fafb;border:1px solid rgba(255,255,255,0.22);border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;letter-spacing:0.04em;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.35);">
+    FELHASZNÁLT FORRÁSOK
+  </button>
+</div>
+
+<div id="forrasok-modal" onclick="if(event.target===this)toggleForrasokModal(false)" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.65);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;">
+  <div style="background:#0f172a;color:#e5e7eb;border:1px solid #334155;border-radius:12px;max-width:680px;width:100%;max-height:82vh;overflow-y:auto;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.55);line-height:1.55;font-size:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #1e293b;padding-bottom:12px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:17px;font-weight:700;color:#f8fafc;">Felhasznált források</h2>
+      <button type="button" onclick="toggleForrasokModal(false)" aria-label="Bezárás" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer;">Bezárás ✕</button>
+    </div>
+
+    <p style="margin:0 0 12px 0;color:#cbd5e1;">
+      A térkép nyílt forrású térképi szolgáltatások (OSINT), valamint energetikai, nyersanyag- és infrastrukturális áttekintések alapján készült:
+    </p>
+
+    <ul style="margin:0 0 14px 0;padding-left:20px;color:#e2e8f0;">
+      <li style="margin-bottom:8px;"><strong>Térképmotor és alaptérképek / fedőrétegek:</strong> Leaflet, OpenStreetMap, OpenRailwayMap, OpenTopoMap, CartoDB, Esri World Imagery / World Physical.</li>
+      <li style="margin-bottom:8px;"><strong>Energetika és csővezeték-hálózat:</strong> nyilvános nemzetközi és regionális energetikai áttekintések a közép-ázsiai és kaszpi-térségi kőolaj- és földgázvezetékekről, erőművekről és lelőhelyekről.</li>
+      <li style="margin-bottom:8px;"><strong>Kritikus nyersanyagok és hadiipar:</strong> nyílt forrású ipari, bányászati és védelmi-ipari összefoglalók (urán, ritkaföldfémek, színesfémek, víz–energia csomópontok és hadiipari létesítmények).</li>
+    </ul>
+
+    <div style="background:#1e293b;border-left:3px solid #38bdf8;border-radius:6px;padding:10px 12px;font-size:13px;color:#cbd5e1;">
+      <strong>Elemzői megjegyzés:</strong> A felületen szereplő adatok, koordináták és stratégiai értékelések oktatási / OSINT áttekintő célt szolgálnak; pontos forrásmegjelöléshez egészítsd ki a konkrét saját jegyzeteiddel vagy hivatalos jelentéseiddel.
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleForrasokModal(show) {
+    var el = document.getElementById('forrasok-modal');
+    if (!el) return;
+    el.style.display = show ? 'flex' : 'none';
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') toggleForrasokModal(false);
+  });
+</script>
+
 </body>
 </html>
 ```
