@@ -1,0 +1,2852 @@
+```html
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Közép-Ázsia Stratégiai Szintű Energetikai, Nyersanyag- és Hadiipari Atlasza</title>
+
+    <!-- Google Fonts: Inter (UI) & JetBrains Mono (koordináták, technikai adatok) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Leaflet.js CSS CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <style>
+        /* ==========================================================================
+           DESIGN TOKENS & ALAPBEÁLLÍTÁSOK (OSINT / GEOPOLITIKAI ELEMZŐI TÉMA)
+           ========================================================================== */
+        :root {
+            --bg-primary: #0b1120;
+            --bg-panel: rgba(15, 23, 42, 0.93);
+            --bg-panel-solid: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.72);
+            --bg-hover: rgba(51, 65, 85, 0.65);
+            --border-subtle: rgba(148, 163, 184, 0.18);
+            --border-strong: rgba(148, 163, 184, 0.32);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-blue: #38bdf8;
+            --accent-blue-bg: rgba(56, 189, 248, 0.14);
+
+            /* Rétegszínek */
+            --c-nuclear: #f59e0b;
+            --c-hydro: #06b6d4;
+            --c-thermal: #f97316;
+            --c-deposit: #eab308;
+            --c-pipeline-oil: #ef4444;
+            --c-pipeline-gas: #10b981;
+            --c-pipeline-caspian: #3b82f6;
+            --c-defense: #a855f7;
+            --c-crm: #84cc16;
+
+            --header-height: 54px;
+            --sidebar-width: 332px;
+            --dossier-width: 392px;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.45);
+            --transition: 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ==========================================================================
+           FELSŐ KOMPAKT NAVIGÁCIÓS SÁV
+           ========================================================================== */
+        .topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: var(--header-height);
+            background: rgba(11, 17, 32, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            gap: 10px;
+            z-index: 1100;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all var(--transition);
+            flex-shrink: 0;
+        }
+
+        .icon-btn:hover {
+            background: var(--bg-hover);
+            border-color: var(--border-strong);
+        }
+
+        .icon-btn.active {
+            background: var(--accent-blue-bg);
+            border-color: rgba(56, 189, 248, 0.5);
+            color: var(--accent-blue);
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .brand-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .brand-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.62rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: var(--accent-blue-bg);
+            color: var(--accent-blue);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .brand-subtitle {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Fókusz-nézet gombok (gyors ugrás) */
+        .focus-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding: 2px 0;
+        }
+        .focus-bar::-webkit-scrollbar { display: none; }
+
+        .focus-btn {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.73rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: 999px;
+            padding: 6px 11px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .focus-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+        }
+
+        .focus-btn.active {
+            background: var(--accent-blue-bg);
+            color: var(--accent-blue);
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+
+        .focus-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        /* Alaptérkép választó */
+        .basemap-switcher {
+            display: flex;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 2px;
+            flex-shrink: 0;
+        }
+
+        .basemap-btn {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.71rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: transparent;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 9px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .basemap-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .basemap-btn.active {
+            background: #1e293b;
+            color: var(--text-primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        }
+
+        /* ==========================================================================
+           TÉRKÉP KONTÉNER
+           ========================================================================== */
+        #map {
+            position: fixed;
+            top: var(--header-height);
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+            background: #0b1120;
+        }
+
+        /* Leaflet vezérlők finomhangolása sötét témához */
+        .leaflet-control-zoom {
+            border: 1px solid var(--border-subtle) !important;
+            border-radius: var(--radius-sm) !important;
+            overflow: hidden;
+            box-shadow: var(--shadow-panel) !important;
+        }
+
+        .leaflet-control-zoom a {
+            background-color: var(--bg-panel) !important;
+            color: var(--text-primary) !important;
+            border-bottom: 1px solid var(--border-subtle) !important;
+            width: 34px !important;
+            height: 34px !important;
+            line-height: 34px !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background-color: #1e293b !important;
+            color: var(--accent-blue) !important;
+        }
+
+        .leaflet-control-attribution {
+            background: rgba(11, 17, 32, 0.78) !important;
+            color: var(--text-muted) !important;
+            font-size: 10px !important;
+            backdrop-filter: blur(4px);
+        }
+
+        .leaflet-control-attribution a {
+            color: var(--text-secondary) !important;
+        }
+
+        /* Lebegő Tooltip stílus (egér fölé vitelkor) */
+        .osint-tooltip {
+            background: rgba(15, 23, 42, 0.95) !important;
+            border: 1px solid var(--border-strong) !important;
+            border-radius: var(--radius-sm) !important;
+            color: var(--text-primary) !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 0.76rem !important;
+            padding: 6px 10px !important;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
+            backdrop-filter: blur(8px);
+        }
+
+        .osint-tooltip::before {
+            border-top-color: rgba(15, 23, 42, 0.95) !important;
+        }
+
+        .tooltip-sub {
+            display: block;
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Országnév feliratok a térképen */
+        .country-label-icon {
+            background: transparent;
+            border: none;
+            pointer-events: none;
+        }
+
+        .country-label-text {
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            font-size: 11px;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: rgba(203, 213, 225, 0.52);
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.7);
+            white-space: nowrap;
+            transform: translate(-50%, -50%);
+            user-select: none;
+        }
+
+        .country-label-text.sea {
+            font-style: italic;
+            font-weight: 500;
+            font-size: 10px;
+            letter-spacing: 0.16em;
+            color: rgba(125, 211, 252, 0.45);
+        }
+
+        /* Egyedi SVG Markerek */
+        .custom-marker-wrapper {
+            background: transparent;
+            border: none;
+        }
+
+        .marker-pin {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 0.18s ease, filter 0.18s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
+        }
+
+        .marker-pin:hover {
+            transform: scale(1.22);
+            z-index: 999 !important;
+            filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.45));
+        }
+
+        .marker-pin.selected {
+            transform: scale(1.3);
+            z-index: 1000 !important;
+        }
+
+        .marker-pin.selected::after {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            animation: pulseRing 1.6s infinite ease-out;
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.85); opacity: 0.95; }
+            100% { transform: scale(1.45); opacity: 0; }
+        }
+
+        .pipeline-arrow-icon {
+            background: transparent;
+            border: none;
+            pointer-events: none;
+        }
+
+        /* ==========================================================================
+           BAL OLDALI ÖSSZECSUKHATÓ VEZÉRLŐPANEL
+           ========================================================================== */
+        .sidebar {
+            position: fixed;
+            top: calc(var(--header-height) + 12px);
+            left: 12px;
+            bottom: 12px;
+            width: var(--sidebar-width);
+            background: var(--bg-panel);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-panel);
+            z-index: 1050;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform var(--transition), opacity var(--transition);
+        }
+
+        .sidebar.collapsed {
+            transform: translateX(calc(-100% - 24px));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .sidebar-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+        }
+
+        .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+        .sidebar-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.28);
+            border-radius: 10px;
+        }
+
+        /* Áttekintő statisztikai sáv */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .stat-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-blue);
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-top: 2px;
+        }
+
+        /* Szekció fejlécek */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 7px;
+        }
+
+        .section-title {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .text-link-btn {
+            background: none;
+            border: none;
+            color: var(--accent-blue);
+            font-size: 0.7rem;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+        .text-link-btn:hover {
+            background: var(--accent-blue-bg);
+        }
+
+        /* Keresőmező */
+        .search-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 9px 32px 9px 34px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input::placeholder { color: var(--text-muted); }
+        .search-input:focus { border-color: var(--accent-blue); }
+
+        .search-clear {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: none;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        .search-clear.visible { display: flex; }
+        .search-clear:hover { color: var(--text-primary); }
+
+        /* Országszűrő gombok */
+        .country-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .country-chip {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.73rem;
+            font-weight: 500;
+            padding: 5px 9px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            background: rgba(30, 41, 59, 0.45);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.16s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .country-chip:hover {
+            border-color: var(--border-strong);
+            color: var(--text-primary);
+        }
+
+        .country-chip.active {
+            background: var(--accent-blue-bg);
+            border-color: rgba(56, 189, 248, 0.55);
+            color: var(--text-primary);
+        }
+
+        .country-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.64rem;
+            opacity: 0.75;
+        }
+
+        /* Tematikus réteg kapcsolók */
+        .layer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: var(--radius-md);
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            cursor: pointer;
+            transition: all 0.16s ease;
+            user-select: none;
+        }
+
+        .layer-item:hover {
+            background: var(--bg-hover);
+            border-color: var(--border-strong);
+        }
+
+        .layer-item.inactive {
+            opacity: 0.48;
+            background: rgba(15, 23, 42, 0.45);
+        }
+
+        .layer-item-left {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .layer-svg-badge {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .layer-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .layer-name {
+            font-size: 0.77rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.25;
+        }
+
+        .layer-desc {
+            font-size: 0.66rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .layer-item-right {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+
+        .layer-count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            background: rgba(15, 23, 42, 0.75);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .toggle-pill {
+            width: 30px;
+            height: 17px;
+            border-radius: 999px;
+            background: #334155;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .toggle-pill::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #f8fafc;
+            transition: transform 0.2s;
+        }
+
+        .layer-item:not(.inactive) .toggle-pill {
+            background: var(--accent-blue);
+        }
+
+        .layer-item:not(.inactive) .toggle-pill::after {
+            transform: translateX(13px);
+        }
+
+        /* Jelmagyarázat */
+        .legend-card {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 0.71rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-line {
+            width: 24px;
+            height: 0;
+            flex-shrink: 0;
+        }
+
+        /* Panel lábléc: CSV export gomb */
+        .sidebar-footer {
+            padding: 12px 14px;
+            border-top: 1px solid var(--border-subtle);
+            background: rgba(11, 17, 32, 0.85);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .export-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(56, 189, 248, 0.12));
+            color: #e0f2fe;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .export-btn:hover {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(56, 189, 248, 0.22));
+            border-color: var(--accent-blue);
+            transform: translateY(-1px);
+        }
+
+        .footer-note {
+            font-size: 0.64rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* ==========================================================================
+           JOBB OLDALI ELEMZŐI ADATLAP (DOSSIER PANEL)
+           ========================================================================== */
+        .dossier-panel {
+            position: fixed;
+            top: calc(var(--header-height) + 12px);
+            right: 12px;
+            bottom: 12px;
+            width: var(--dossier-width);
+            background: var(--bg-panel);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-panel);
+            z-index: 1060;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateX(calc(100% + 28px));
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+        }
+
+        .dossier-panel.open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .dossier-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: rgba(15, 23, 42, 0.9);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .dossier-badges {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .cat-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.67rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 3px 8px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+        }
+
+        .status-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.14);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .status-badge.active { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+        .status-badge.building { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+        .status-badge.planned { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+        .status-badge.inactive { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.4); }
+
+        .dossier-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            line-height: 1.3;
+            color: var(--text-primary);
+        }
+
+        .dossier-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-top: 6px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .dossier-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+        }
+
+        .dossier-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+        }
+
+        .dossier-section.risk {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: rgba(239, 68, 68, 0.28);
+        }
+
+        .dossier-section-label {
+            font-size: 0.67rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dossier-section.risk .dossier-section-label {
+            color: #fca5a5;
+        }
+
+        .dossier-text {
+            font-size: 0.82rem;
+            line-height: 1.55;
+            color: var(--text-secondary);
+        }
+
+        .dossier-spec {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+        }
+
+        .actor-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .actor-tag {
+            font-size: 0.69rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 5px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-strong);
+            color: var(--text-primary);
+        }
+
+        .actor-tag.ru { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+        .actor-tag.cn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+        .actor-tag.west { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+        .actor-tag.tr { border-color: rgba(168, 85, 247, 0.45); color: #d8b4fe; }
+        .actor-tag.reg { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+        .dossier-footer {
+            padding: 10px 16px;
+            border-top: 1px solid var(--border-subtle);
+            background: rgba(11, 17, 32, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .action-btn {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.18s;
+        }
+
+        .action-btn:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+        }
+
+        /* ==========================================================================
+           TOAST ÉRTESÍTÉS (ALERT HELYETT)
+           ========================================================================== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(90px);
+            background: #0f172a;
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            color: var(--text-primary);
+            padding: 10px 16px;
+            border-radius: var(--radius-md);
+            font-size: 0.8rem;
+            font-weight: 500;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            z-index: 2000;
+            opacity: 0;
+            transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast.visible {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* ==========================================================================
+           RESZPONZÍV MOBIL ÉS TABLET NÉZET
+           ========================================================================== */
+        .mobile-focus-strip {
+            display: none;
+        }
+
+        @media (max-width: 1120px) {
+            .brand-subtitle { display: none; }
+        }
+
+        @media (max-width: 920px) {
+            .topbar .focus-bar {
+                display: none;
+            }
+
+            .mobile-focus-strip {
+                position: fixed;
+                top: var(--header-height);
+                left: 0;
+                right: 0;
+                height: 42px;
+                background: rgba(11, 17, 32, 0.86);
+                backdrop-filter: blur(10px);
+                border-bottom: 1px solid var(--border-subtle);
+                z-index: 1040;
+                display: flex;
+                align-items: center;
+                padding: 0 10px;
+                gap: 6px;
+                overflow-x: auto;
+                scrollbar-width: none;
+            }
+            .mobile-focus-strip::-webkit-scrollbar { display: none; }
+
+            #map {
+                top: calc(var(--header-height) + 42px);
+            }
+
+            .sidebar {
+                top: calc(var(--header-height) + 50px);
+                left: 8px;
+                bottom: 8px;
+                width: min(320px, calc(100vw - 16px));
+            }
+
+            /* Mobilon a jobb oldali elemzői kártya alulról csúszó kártyaként jelenik meg */
+            .dossier-panel {
+                top: auto;
+                left: 8px;
+                right: 8px;
+                bottom: 8px;
+                width: auto;
+                max-height: 70vh;
+                transform: translateY(calc(100% + 24px));
+            }
+
+            .dossier-panel.open {
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 560px) {
+            .brand-badge { display: none; }
+            .brand-title { font-size: 0.84rem; }
+            .basemap-btn { padding: 5px 7px; font-size: 0.67rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ======================================================================
+         FELSŐ NAVIGÁCIÓS SÁV
+         ====================================================================== -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <button id="toggleSidebarBtn" class="icon-btn active" title="Vezérlőpanel megnyitása / elrejtése" aria-label="Vezérlőpanel váltása">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="9" y1="3" x2="9" y2="21"></line>
+                </svg>
+            </button>
+            <div class="brand">
+                <div class="brand-title">
+                    <span>Közép-Ázsia Stratégiai Atlasza</span>
+                    <span class="brand-badge">OSINT 2026</span>
+                </div>
+                <div class="brand-subtitle">Energetikai, Nyersanyag- és Hadiipari Infrastruktúra</div>
+            </div>
+        </div>
+
+        <!-- Gyors ugrás / Fókusz-nézetek (asztali nézet) -->
+        <nav class="focus-bar" id="desktopFocusBar" aria-label="Stratégiai fókusz-nézetek">
+            <!-- JS generálja a gombokat egységesen -->
+        </nav>
+
+        <!-- Alaptérkép választó -->
+        <div class="basemap-switcher" role="group" aria-label="Alaptérkép választó">
+            <button class="basemap-btn active" data-basemap="dark" title="CartoDB Dark Matter">Sötét</button>
+            <button class="basemap-btn" data-basemap="topo" title="Esri Topográfiai">Topo</button>
+            <button class="basemap-btn" data-basemap="sat" title="Esri World Imagery Műholdas">Műhold</button>
+        </div>
+    </header>
+
+    <!-- Mobil/Tablet Fókusz-nézet sáv -->
+    <nav class="mobile-focus-strip" id="mobileFocusBar" aria-label="Mobil fókusz-nézetek"></nav>
+
+    <!-- ======================================================================
+         INTERAKTÍV LEAFLET TÉRKÉP
+         ====================================================================== -->
+    <main id="map" aria-label="Közép-Ázsia interaktív stratégiai térkép"></main>
+
+    <!-- ======================================================================
+         BAL OLDALI ÖSSZECSUKHATÓ VEZÉRLŐPANEL
+         ====================================================================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Térkép vezérlőpanel">
+        <div class="sidebar-scroll">
+
+            <!-- Áttekintő statisztikai sáv -->
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="statSites">0</div>
+                    <div class="stat-label">Objektum</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statPipelines">0</div>
+                    <div class="stat-label">Vezeték</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statCountries">5</div>
+                    <div class="stat-label">Állam</div>
+                </div>
+            </div>
+
+            <!-- Élő szöveges kereső -->
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Gyorskereső</span>
+                    <button id="resetFiltersBtn" class="text-link-btn">Alaphelyzet</button>
+                </div>
+                <div class="search-wrap">
+                    <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Keresés (pl. urán, Roszatom, CPC, Rogun)..." autocomplete="off">
+                    <button id="clearSearchBtn" class="search-clear" title="Keresés törlése" aria-label="Keresés törlése">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Országszűrő (Mind az 5 posztszovjet állam) -->
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Országszűrő</span>
+                    <button id="toggleAllCountriesBtn" class="text-link-btn">Mind</button>
+                </div>
+                <div class="country-chips" id="countryChips">
+                    <!-- JS generálja -->
+                </div>
+            </div>
+
+            <!-- 6 Tematikus réteg -->
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Tematikus rétegek (6)</span>
+                    <button id="toggleAllLayersBtn" class="text-link-btn">Összes be</button>
+                </div>
+                <div class="layer-list" id="layerList">
+                    <!-- JS generálja -->
+                </div>
+            </div>
+
+            <!-- Tiszta Jelmagyarázat -->
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Jelmagyarázat (Vezetékek &amp; Altípusok)</span>
+                </div>
+                <div class="legend-card">
+                    <div class="legend-row">
+                        <span class="layer-svg-badge" id="legendHydroIcon"></span>
+                        <span>Vízerőmű / Víz–energia csomópont</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="layer-svg-badge" id="legendThermalIcon"></span>
+                        <span>Szén- és gáztüzelésű hőerőmű</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-line" style="border-top: 3px solid #ef4444;"></span>
+                        <span>Aktív kőolajvezeték (CPC, Kína, északi)</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-line" style="border-top: 3px solid #10b981;"></span>
+                        <span>Aktív földgázvezeték (Kína A/B/C)</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-line" style="border-top: 3px dashed #14b8a6;"></span>
+                        <span>CAC gázfolyosó (részben megfordított)</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-line" style="border-top: 3px dashed #3b82f6;"></span>
+                        <span>Transz-Kaszpi / Középső Folyosó</span>
+                    </div>
+                    <div class="legend-row">
+                        <span class="legend-line" style="border-top: 3px dotted #34d399;"></span>
+                        <span>Tervezett / épülő gázvezeték (TAPI)</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CSV Export lábléc -->
+        <div class="sidebar-footer">
+            <button id="exportCsvBtn" class="export-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Adatok exportálása (CSV)</span>
+            </button>
+            <div class="footer-note">UTF-8 BOM • Google Sheets &amp; Excel kompatibilis</div>
+        </div>
+    </aside>
+
+    <!-- ======================================================================
+         JOBB OLDALI ELEMZŐI ADATLAP (DOSSIER PANEL)
+         ====================================================================== -->
+    <aside id="dossierPanel" class="dossier-panel" aria-label="Részletes elemzői adatlap">
+        <div class="dossier-header">
+            <div style="min-width: 0;">
+                <div class="dossier-badges" id="dossierBadges"></div>
+                <h2 class="dossier-title" id="dossierTitle">Objektum neve</h2>
+                <div class="dossier-meta" id="dossierMeta"></div>
+            </div>
+            <button id="closeDossierBtn" class="icon-btn" title="Adatlap bezárása (Esc)" aria-label="Adatlap bezárása">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div class="dossier-body" id="dossierBody">
+            <!-- Dinamikusan töltött elemzői szekciók -->
+        </div>
+
+        <div class="dossier-footer">
+            <button id="zoomToSelectedBtn" class="action-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    <line x1="11" y1="8" x2="11" y2="14"></line>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                </svg>
+                <span>Közelítés</span>
+            </button>
+            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted);" id="dossierCoordsFoot"></span>
+        </div>
+    </aside>
+
+    <!-- Toast értesítő sáv -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Leaflet.js JS CDN -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+    /* ==========================================================================
+       1. ADATBÁZIS (KÖNNYEN SZERKESZTHETŐ ÉS BŐVÍTHETŐ STRUKTÚRA)
+       ========================================================================== */
+    const DATA = {
+        countries: [
+            { id: 'Kazahsztán', code: 'KZ', labelCoords: [48.1, 66.8] },
+            { id: 'Üzbegisztán', code: 'UZ', labelCoords: [41.5, 63.2] },
+            { id: 'Türkmenisztán', code: 'TM', labelCoords: [39.1, 59.1] },
+            { id: 'Kirgizisztán', code: 'KG', labelCoords: [41.4, 74.9] },
+            { id: 'Tádzsikisztán', code: 'TJ', labelCoords: [38.9, 71.3] }
+        ],
+
+        layersMeta: [
+            {
+                id: 'nuclear',
+                name: 'Atomerőművek & Nukleáris létesítmények',
+                shortDesc: 'Reaktorok, projektek, fűtőelemgyártás',
+                color: '#f59e0b'
+            },
+            {
+                id: 'power',
+                name: 'Egyéb kulcsfontosságú erőművek',
+                shortDesc: 'Vízerőművek és nagy hőerőművek',
+                color: '#06b6d4'
+            },
+            {
+                id: 'deposits',
+                name: 'Kőolaj- és földgázlelőhelyek',
+                shortDesc: 'Olaj-, földgáz- és szénmedencék',
+                color: '#eab308'
+            },
+            {
+                id: 'pipelines',
+                name: 'Kőolaj- és földgázvezetékek',
+                shortDesc: 'Stratégiai tranzit- és exportfolyosók',
+                color: '#ef4444'
+            },
+            {
+                id: 'defense',
+                name: 'Hadiipari komplexumok',
+                shortDesc: 'Fegyver-, UAV-, jármű- és hajógyárak',
+                color: '#a855f7'
+            },
+            {
+                id: 'crm',
+                name: 'Kritikus nyersanyagok',
+                shortDesc: 'Urán, ritkaföldfémek, titán, antimon',
+                color: '#84cc16'
+            }
+        ],
+
+        focusViews: [
+            { id: 'all', label: 'Teljes Közép-Ázsia', center: [43.8, 66.5], zoom: 5, dot: '#38bdf8' },
+            { id: 'caspian', label: 'Kaszpi olaj & CPC', center: [46.2, 51.2], zoom: 6, dot: '#ef4444' },
+            { id: 'water', label: 'Víz–energia csomópont', center: [40.2, 70.8], zoom: 7, dot: '#06b6d4' },
+            { id: 'nuclear', label: 'Urán & Nukleáris', center: [44.2, 70.6], zoom: 6, dot: '#f59e0b' },
+            { id: 'defense', label: 'Hadiipari központok', center: [46.6, 70.2], zoom: 5, dot: '#a855f7' }
+        ],
+
+        sites: [
+            /* ---------------- 1. ATOMERŐMŰVEK ÉS NUKLEÁRIS INFRASTRUKTÚRA ---------------- */
+            {
+                id: 'nuc-ulken',
+                layer: 'nuclear',
+                subtype: 'nuclear',
+                name: 'Ulken atomerőmű',
+                country: 'Kazahsztán',
+                coords: [45.21, 73.98],
+                status: 'Tervezett',
+                statusType: 'planned',
+                capacity: '2× VVER-1200 reaktorblokk (~2400 MW / 2,4 GW)',
+                significance: 'A 2024-es népszavazás jóváhagyása után 2025-ben a Roszatom nyerte el Kazahsztán első nagy atomerőművének tenderét a Balhas-tó partján. Az erőmű a krónikus dél-kazahsztáni áramhiány és az elöregedő szénerőművek kiváltásának kulcsprojektje.',
+                vulnerability: 'Hosszú távú (60+ éves) orosz nukleáris technológiai, finanszírozási és karbantartási kötődés, amely szankciós környezetben és a Balhas-tó ökológiai vízszint-ingadozásai mellett geopolitikai kockázatot hordoz.',
+                actors: 'Roszatom (Oroszország), Kazah Kormány / KNPP, nemzetközi alvállalkozók',
+                actorTags: [{ text: 'Oroszország (Roszatom)', cls: 'ru' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'nuc-kz2-cnnc',
+                layer: 'nuclear',
+                subtype: 'nuclear',
+                name: 'Kazahsztán 2. atomerőmű projekt (CNNC)',
+                country: 'Kazahsztán',
+                coords: [44.30, 72.90],
+                status: 'Előkészítés alatt',
+                statusType: 'planned',
+                capacity: 'Tervezett nagy teljesítményű blokkok (Mojinkum / Balhas térség)',
+                significance: 'A kínai CNNC vezette konzorcium által előkészített második atomerőmű-program. Asztana tudatos, többvektoros geopolitikai egyensúlyozásának zászlóshajója Moszkva és Peking nukleáris befolyása között.',
+                vulnerability: 'Két eltérő nukleáris technológiai ökoszisztéma párhuzamos integrálásának hálózati, szabályozási és ellátásilánc-kockázatai; növekvő kínai infrastrukturális tőkefüggőség.',
+                actors: 'CNNC (Kína), Kazahsztán Atomenergetikai Ügynöksége',
+                actorTags: [{ text: 'Kína (CNNC)', cls: 'cn' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'nuc-jizzakh',
+                layer: 'nuclear',
+                subtype: 'nuclear',
+                name: 'Dzizzak integrált atomerőmű',
+                country: 'Üzbegisztán',
+                coords: [40.55, 67.60],
+                status: 'Épülő (2026-tól)',
+                statusType: 'building',
+                capacity: '2× RITM-200N SMR (2×55 MW) + 2× VVER-1000 (2000 MW) – Tuzkan-tó térsége',
+                significance: 'Közép-Ázsia első modern integrált nukleáris beruházása, amely kis moduláris (SMR) és nagy teljesítményű blokkokat kombinál. Taskent célja a 20%-os nukleáris áramtermelési részarány elérése és a gyorsan növekvő hazai földgázfogyasztás tehermentesítése.',
+                vulnerability: 'Az első kereskedelmi szárazföldi RITM-200N SMR-ek technológiai kiforratlansága, másodlagos szankciós kitettség az orosz fővállalkozó miatt, valamint a Tuzkan-tó hűtővíz-kapacitásának klimatikus terhelése.',
+                actors: 'Roszatom (Oroszország), Uzatom, kínai és európai turbinás/irányítástechnikai alvállalkozók',
+                actorTags: [{ text: 'Oroszország (Roszatom)', cls: 'ru' }, { text: 'Nyugati / Kínai beszállítók', cls: 'west' }, { text: 'Üzbegisztán', cls: 'reg' }]
+            },
+            {
+                id: 'nuc-aktau',
+                layer: 'nuclear',
+                subtype: 'nuclear',
+                name: 'Aktau BN-350 atomerőmű',
+                country: 'Kazahsztán',
+                coords: [43.60, 51.28],
+                status: 'Leállított (1973–1999)',
+                statusType: 'inactive',
+                capacity: 'Gyorsneutronos nátriumhűtésű reaktor (korábban 350 MWe ekvivalens + tengervíz-sótalanítás)',
+                significance: 'A világ első kereskedelmi gyorsneutronos tenyészreaktora és nukleáris tengervíz-sótalanító létesítménye. Hosszú távú biztonságos leszerelése és a kiégett fűtőelemek őrzése a posztszovjet nukleáris biztonság egyik mintaprojektje.',
+                vulnerability: 'A leállított reaktor és a nátriumhűtéses rendszerek hosszú távú radiológiai-környezeti felügyelete, illetve a Mangisztau régió folyamatos ivóvíz- és áramellátási sebezhetősége a Kaszpi-tenger apadása miatt.',
+                actors: 'MAEK-Kazatomprom, NAÜ (IAEA), USA / nyugati nukleáris biztonsági programok',
+                actorTags: [{ text: 'Nyugat / NAÜ', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'nuc-ulba',
+                layer: 'nuclear',
+                subtype: 'nuclear',
+                name: 'Ulba Fűtőelemgyár (Ulba-FA / UMZ)',
+                country: 'Kazahsztán',
+                coords: [50.01, 82.63],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '200 tonna U/év nukleáris fűtőelem-köteg (AFA 3G) + berillium- és tantálfeldolgozás',
+                significance: 'Uszty-Kamenogorszkban (Öszkemen) működő stratégiai nukleáris feldolgozóbázis. A Kazatomprom és a kínai CGN vegyesvállalata révén Kazahsztán a puszta uránbányászattól a magas hozzáadott értékű nukleáris fűtőelem-gyártásig lépett előre.',
+                vulnerability: 'Erős kínai felvevőpiaci koncentráció, miközben a francia Framatome licencére épülő technológia és a nemzetközi szállítási útvonalak (orosz vagy Középső Folyosó) geopolitikai egyensúlyozást igényelnek.',
+                actors: 'Kazatomprom (51%), CGNPC (Kína, 49%), Framatome (Franciaország – technológiai licenc)',
+                actorTags: [{ text: 'Kína (CGN)', cls: 'cn' }, { text: 'Nyugat (Framatome)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+
+            /* ---------------- 2. EGYÉB KULCSFONTOSSÁGÚ ERŐMŰVEK ---------------- */
+            {
+                id: 'pwr-ekibastuz',
+                layer: 'power',
+                subtype: 'thermal',
+                name: 'Ekibasztuz GRESZ-1 és GRESZ-2',
+                country: 'Kazahsztán',
+                coords: [51.89, 75.38],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '4000 MW (GRESZ-1) + 1000 MW (GRESZ-2) – széntüzelésű hőerőművek',
+                significance: 'Kazahsztán villamosenergia-rendszerének gerince és az északi nagyfeszültségű elosztóhálózat legfontosabb bázisa. Az Ekibasztuz szénmedencére telepítve biztosítja az ország ipari magterületének áramellátását.',
+                vulnerability: 'Rendkívül erős szénfüggőség, elöregedő hőerőművi blokkok és téli hálózati zavarok (2022–2023-as válságok), valamint szoros szinkronkapcsolat az orosz villamosenergia-hálózattal (UPS).',
+                actors: 'Samruk-Energy (Kazahsztán), Inter RAO (korábbi orosz társtulajdon, hálózati kiegyenlítés)',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (hálózat)', cls: 'ru' }]
+            },
+            {
+                id: 'pwr-rogun',
+                layer: 'power',
+                subtype: 'hydro',
+                name: 'Rogun vízerőmű',
+                country: 'Tádzsikisztán',
+                coords: [38.68, 69.77],
+                status: 'Épülő / részben aktív',
+                statusType: 'building',
+                capacity: 'Tervezett 3600 MW (6×600 MW), 335 m magas gát; jelenleg 2 turbina üzemel',
+                significance: 'Elkészültekor a világ legmagasabb gátja lesz a Vahs folyón. Tádzsikisztán energiafüggetlenségének és a CASA-1000 dél-ázsiai áramexport-folyosónak a sarokköve, amely jelentős geopolitikai alkuforrást ad Dusanbénak.',
+                vulnerability: 'Komoly szeizmikus kockázati zóna, hatalmas finanszírozási teher (költségvetési kitettség), valamint strukturális víz–energia konfliktuspotenciál az alsó folyású Üzbegisztánnal és Türkmenisztánnal a tározó feltöltése miatt.',
+                actors: 'Tádzsik Kormány, Webuild (Olaszország), Világbank, EIB, AIIB',
+                actorTags: [{ text: 'Tádzsikisztán', cls: 'reg' }, { text: 'Nyugat / Világbank', cls: 'west' }, { text: 'Kína / AIIB', cls: 'cn' }]
+            },
+            {
+                id: 'pwr-nurek',
+                layer: 'power',
+                subtype: 'hydro',
+                name: 'Nurek vízerőmű',
+                country: 'Tádzsikisztán',
+                coords: [38.37, 69.35],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '3000 MW (300 m magas gát, jelenleg nagyszabású rehabilitáció alatt)',
+                significance: 'Tádzsikisztán jelenlegi villamosenergia-termelésének meghatározó gerince (több mint 50–70%-os részesedés) a Vahs folyón, közvetlen stratégiai ellátója a TALCO alumíniumiparnak és Dusanbénak.',
+                vulnerability: 'A tározó eliszaposodása, a téli vízhozam-csökkenésből adódó szezonális áramkorlátozások, valamint a szovjet korabeli turbinák rehabilitációjának külső finanszírozási függősége.',
+                actors: 'Barki Tojik (Tádzsikisztán), Világbank, EBRD, Andritz (Ausztria)',
+                actorTags: [{ text: 'Tádzsikisztán', cls: 'reg' }, { text: 'Nyugat / EBRD', cls: 'west' }]
+            },
+            {
+                id: 'pwr-toktogul',
+                layer: 'power',
+                subtype: 'hydro',
+                name: 'Toktogul vízerőmű',
+                country: 'Kirgizisztán',
+                coords: [41.68, 72.65],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '1200 MW (19,5 km³ víztározó-kapacitás a Narin folyón)',
+                significance: 'A Közép-ázsiai Víz–Energia Csomópont legérzékenyebb geopolitikai kulcseleme. Szabályozza a Szir-Darja medence vízellátását, egyúttal Kirgizisztán villamosenergiájának gerincét adja.',
+                vulnerability: 'Éles szezonális érdekellentét: Kirgizisztán télen engedne le vizet fűtésre/áramtermelésre, míg az alsó folyású Üzbegisztánnak és Kazahsztánnak nyáron van szüksége az öntözővízre. A gleccserek olvadása tovább szűkíti a mozgásteret.',
+                actors: 'Electric Power Plants (Kirgizisztán), ADB, Eurázsiai Fejlesztési Bank, GE (modernizáció)',
+                actorTags: [{ text: 'Kirgizisztán', cls: 'reg' }, { text: 'Oroszország / EDB', cls: 'ru' }, { text: 'Nyugat / ADB', cls: 'west' }]
+            },
+            {
+                id: 'pwr-kambarata1',
+                layer: 'power',
+                subtype: 'hydro',
+                name: 'Kambarata-1 vízerőmű',
+                country: 'Kirgizisztán',
+                coords: [41.78, 73.32],
+                status: 'Tervezett / előkészítés alatt',
+                statusType: 'planned',
+                capacity: '1860 MW (256 m magas gát, Narin felső folyása)',
+                significance: 'Mérföldkőnek számító közös kirgiz–kazah–üzbég stratégiai beruházás, amely képes lenne csökkenteni a Toktogul víztározóra nehezedő nyomást, és regionális együttműködéssel stabilizálni a víz–energia egyensúlyt.',
+                vulnerability: 'Több milliárd dolláros finanszírozási igény, hosszú megvalósítási időtáv és a három részes állam közötti hosszú távú vízhasznosítási megállapodások politikai fenntarthatósága.',
+                actors: 'Kirgizisztán, Kazahsztán, Üzbegisztán (közös vállalat), Világbank, EBRD',
+                actorTags: [{ text: 'Regionális (KG-KZ-UZ)', cls: 'reg' }, { text: 'Nyugat / Világbank', cls: 'west' }]
+            },
+            {
+                id: 'pwr-syrdarya',
+                layer: 'power',
+                subtype: 'thermal',
+                name: 'Szir-Darja hőerőmű',
+                country: 'Üzbegisztán',
+                coords: [40.23, 69.10],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~3200 MW (régi gázblokkok + új 1500 MW-os ACWA Power CCGT blokk)',
+                significance: 'Üzbegisztán legnagyobb villamosenergia-termelő központja, amely a sűrűn lakott Taskent régió és a Fergana-völgy ipari ellátásának kulcsa. Jelentős öböl-menti (szaúdi) beruházással modernizálják.',
+                vulnerability: 'Erős földgázfüggőség: mivel Üzbegisztán növekvő belső fogyasztása miatt nettó gázimportőrré vált, a téli gázhiány közvetlen ellátásbiztonsági kockázatot és orosz/türkmén importfüggőséget okoz.',
+                actors: 'Thermal Power Plants JSC (Üzbegisztán), ACWA Power (Szaúd-Arábia), kínai EPC kivitelezők',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Kína (EPC)', cls: 'cn' }, { text: 'Öböl-tőke (ACWA)', cls: 'tr' }]
+            },
+            {
+                id: 'pwr-talimarjan',
+                layer: 'power',
+                subtype: 'thermal',
+                name: 'Talimardzsan hőerőmű',
+                country: 'Üzbegisztán',
+                coords: [38.75, 65.58],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~1700 MW (gázturbinás kombinált ciklusú blokkok, további bővítés alatt)',
+                significance: 'Dél-Üzbegisztán stratégiai energiaellátója, amely a szomszédos kaskadarjai gázmezőkre és gázfeldolgozó komplexumokra támaszkodva biztosítja a déli iparvidék és a határ menti hálózat stabilitását.',
+                vulnerability: 'A földgáz-ellátási lánc nyomásingadozásai és a déli, kiszáradással fenyegetett térség hűtővíz-ellátási korlátai.',
+                actors: 'Üzbegisztán, Mubadala / TAQA (UAE), Hyundai/Mitsubishi technológia, ADB/EBRD',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Nyugat / Japán-Korea', cls: 'west' }]
+            },
+            {
+                id: 'pwr-mary',
+                layer: 'power',
+                subtype: 'thermal',
+                name: 'Mari (Mary) hőerőmű',
+                country: 'Türkmenisztán',
+                coords: [37.60, 61.88],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~1600+ MW (kombinált ciklusú földgáztüzelésű erőmű, 1574 MW-os modern blokkal)',
+                significance: 'Türkmenisztán legnagyobb áramtermelő bázisa és villamosenergia-exportjának központja Afganisztán, Irán és Üzbegisztán felé. A török Çalık Enerji és a GE közreműködésével épült modern kapacitás.',
+                vulnerability: 'Az afganisztáni és iráni exportpiacok fizetőképességi és politikai bizonytalansága, valamint a nemzeti gázinfrastruktúra központosított sérülékenysége.',
+                actors: 'Turkmenenergo, Çalık Enerji (Törökország), General Electric (USA)',
+                actorTags: [{ text: 'Türkmenisztán', cls: 'reg' }, { text: 'Törökország', cls: 'tr' }, { text: 'Nyugat (GE)', cls: 'west' }]
+            },
+
+            /* ---------------- 3. ENERGETIKAI LELŐHELYEK (OLAJ, GÁZ, SZÉN) ---------------- */
+            {
+                id: 'dep-kashagan',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Kasagan (Kashagan) olajmező',
+                country: 'Kazahsztán',
+                coords: [46.18, 51.60],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Tengeri (offshore) szuperóriás olajmező (~400 ezer hordó/nap, ~9–13 mrd hordó készlet)',
+                significance: 'Az elmúlt évtizedek egyik legnagyobb tengeri olajfelfedezése az Észak-Kaszpi-tengeren. A világ vezető nyugati és kínai olajvállalatait tömörítő NCOC konzorcium működteti, így Kazahsztán geopolitikai súlyának kulcsa.',
+                vulnerability: 'Extrém magas kénhidrogén-tartalom és nyomás, sekély tengeri környezeti sérülékenység, a Kaszpi-tenger vízszintcsökkenése, valamint a CPC-vezeték miatti orosz tranzitkitettség és a kormány–konzorcium közötti jogviták.',
+                actors: 'NCOC: KMG, Eni, Shell, ExxonMobil, TotalEnergies, CNPC (Kína), Inpex',
+                actorTags: [{ text: 'Nyugat (IOC-k)', cls: 'west' }, { text: 'Kína (CNPC)', cls: 'cn' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'dep-tengiz',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Tengiz olajmező',
+                country: 'Kazahsztán',
+                coords: [46.15, 53.40],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Óriás szárazföldi olajmező (~600–850 ezer hordó/nap a FGP bővítéssel)',
+                significance: 'Kazahsztán legjövedelmezőbb kőolaj-exportbázisa és az állami költségvetés egyik fő bevételi forrása. Az amerikai Chevron vezette Tengizchevroil (TCO) projekt az amerikai gazdasági jelenlét horgonya a régióban.',
+                vulnerability: 'Kritikus mértékű egycsatornás exportkitettség a CPC-vezetéknek (Novorosszijszk irányába), amelyet orosz bírósági/adminisztratív leállások vagy fekete-tengeri konfliktushatások is blokkolhatnak.',
+                actors: 'TCO: Chevron (50%), ExxonMobil (25%), KazMunayGas (20%), Lukoil (5%)',
+                actorTags: [{ text: 'Nyugat (Chevron/Exxon)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (Lukoil/CPC)', cls: 'ru' }]
+            },
+            {
+                id: 'dep-karachaganak',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Karacsaganak gáz- és kondenzátummező',
+                country: 'Kazahsztán',
+                coords: [51.35, 53.30],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Óriásmező (~1,2 billió m³ gáz és ~9 mrd hordó kondenzátum eredeti készlet)',
+                significance: 'Nyugat-Kazahsztán egyik legfontosabb szénhidrogén-forrása, amely jelentős részben fedezi az ország gáz- és kondenzátum-termelését jelentős európai energiacégek részvételével.',
+                vulnerability: 'Földrajzilag közvetlenül az orosz határ mellett fekszik; a nyersgáz feldolgozása történelmileg az oroszországi orenburgi gázfeldolgozó üzemhez kötődik, ami komoly stratégiai kiszolgáltatottságot teremt (saját kazah gázüzem tervezés alatt).',
+                actors: 'KPO: Eni, Shell, Chevron, Lukoil, KazMunayGas; Gazprom (Orenburg)',
+                actorTags: [{ text: 'Nyugat (Eni/Shell/Chevron)', cls: 'west' }, { text: 'Oroszország (Orenburg/Lukoil)', cls: 'ru' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'dep-ekibastuz-coal',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Ekibasztuz–Karaganda szénmedence',
+                country: 'Kazahsztán',
+                coords: [50.08, 73.32],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Több milliárd tonnás fekete- és barnaszén-készlet (Bogatir külszíni fejtés: ~40+ Mt/év)',
+                significance: 'Kazahsztán belső energiabiztonságának (áramtermelés ~65-70%-a) és nehézipari kohászatának alapja. Rendkívül alacsony kitermelési költsége miatt a szociális és ipari stabilitás alappillére.',
+                vulnerability: 'Magas szén-dioxid-intenzitás és dekarbonizációs nyomás (EU CBAM), bányabiztonsági és szociális munkajogi feszültségek (Karaganda), valamint az energetikai diverzifikáció lassúsága.',
+                actors: 'Bogatyr Komir (Samruk-Energy & orosz Rusal 50–50%), Qarmet (Karaganda)',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (Rusal)', cls: 'ru' }]
+            },
+            {
+                id: 'dep-galkynysh',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Galkinis (Galkynysh) földgázmező',
+                country: 'Türkmenisztán',
+                coords: [37.23, 62.45],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Szuperóriás gázmező (becsült 14–27 billió m³ készlet – a világ 2. legnagyobbja)',
+                significance: 'Türkmenisztán gazdasági túlélésének és geopolitikai jelentőségének magja. Ez a mező táplálja a Kínába irányuló gázexportot, és ez adná a tervezett TAPI, illetve a távlati Transz-Kaszpi export alapját is.',
+                vulnerability: 'Extrém egyoldalú piaci függőség Kínától (CNPC-hitelek és exportmonopólium), magas kéntartalom miatti drága fejlesztési szakaszok, valamint a nyugati és déli exportfolyosók geopolitikai blokkoltsága.',
+                actors: 'Turkmengaz, CNPC (Kína), dél-koreai és UAE kivitelezők (Petrofac/Hyundai)',
+                actorTags: [{ text: 'Kína (CNPC)', cls: 'cn' }, { text: 'Türkmenisztán', cls: 'reg' }]
+            },
+            {
+                id: 'dep-dauletabad',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Dauletabad földgázmező',
+                country: 'Türkmenisztán',
+                coords: [36.45, 61.20],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Nagy hagyományos gázmező (~1,3–1,7 billió m³ eredeti készlet)',
+                significance: 'Türkmenisztán déli, iráni határ menti kulcsmezője. Történelmileg a belső ellátás és az Iránba (valamint iráni swap-ügyleteken át Azerbajdzsánba/Törökországba/Irakba) irányuló gázexport egyik fő forrása.',
+                vulnerability: 'Kimerülőben lévő rétegek (nyomáscsökkenés), az iráni szankciós környezetből fakadó fizetési viták és a déli határ biztonsági környezete.',
+                actors: 'Turkmengaz, iráni NIGC (swap-megállapodások)',
+                actorTags: [{ text: 'Türkmenisztán', cls: 'reg' }, { text: 'Irán (tranzit/swap)', cls: 'tr' }]
+            },
+            {
+                id: 'dep-gazli',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Gazli gázmező és földalatti tároló',
+                country: 'Üzbegisztán',
+                coords: [40.13, 63.45],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Földalatti gáztároló (~3–4,5 mrd m³, bővítés alatt 10 mrd m³-ig) + maradék termelés',
+                significance: 'Közép-Ázsia egyik legfontosabb gázlogisztikai csomópontja és stratégiai földalatti tárolója, ahol a Közép-Ázsia–Központ (CAC) és a Kína felé tartó vezetékrendszerek találkoznak.',
+                vulnerability: 'A téli fűtési csúcsidőszakban az egész üzbég energiarendszer stabilitása a Gazli tároló feltöltöttségén múlik; szeizmikus zóna és orosz tőkebevonással kapcsolatos tulajdonosi átláthatósági kockázatok.',
+                actors: 'Uzbekneftegaz, Gazli Gas Storage (üzbég–orosz/magán befektetők)',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Oroszország', cls: 'ru' }]
+            },
+            {
+                id: 'dep-shurtan',
+                layer: 'deposits',
+                subtype: 'deposit',
+                name: 'Surtan (Shurtan) gáz- és vegyipari komplexum',
+                country: 'Üzbegisztán',
+                coords: [38.65, 65.85],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Gázmező + Uzbekistan GTL (3,6 mrd m³ gázból ~1,5 millió t/év szintetikus üzemanyag) + polimerüzem',
+                significance: 'Üzbegisztán legfejlettebb magas hozzáadott értékű gázfeldolgozó és GTL (gas-to-liquid) ipari bázisa, amely csökkenti az ország dízel- és kerozin-importfüggőségét.',
+                vulnerability: 'A GTL és a petrolkémiai üzemek nyersanyagigénye éles versenyben áll a lakossági és erőművi téli gázellátással, így alacsonyabb kihasználtságra kényszerülhet ellátási sokkok idején.',
+                actors: 'Uzbekneftegaz, Sasol (Dél-Afrika) és Chevron technológiai licencek, kínai és koreai finanszírozók',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Nyugat / Dél-Korea', cls: 'west' }, { text: 'Kína (finanszírozás)', cls: 'cn' }]
+            },
+
+            /* ---------------- 5. HADIIPARI KOMPLEXUMOK ---------------- */
+            {
+                id: 'def-astana',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Asztana Hadiipari Központ (KE, KAE, KAI)',
+                country: 'Kazahsztán',
+                coords: [51.16, 71.47],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Kazakhstan Engineering, Kazakhstan Aselsan Engineering (KAE), Airbus Helicopters KE, TUSAŞ Anka UAV összeszerelés',
+                significance: 'Kazahsztán hadiipari irányító és csúcstechnológiai központja. Az elektro-optika, elektronikai hadviselés (EW), harcjármű- (Arlan/Barys) és dróngyártás révén a szovjet örökségről a török–nyugati technológiai együttműködésre való áttérés motorja.',
+                vulnerability: 'Jelentős importkomponens-függőség (mikroelektronika, hajtóművek, szenzorok), amely érzékeny a globális exportkontrollra és a geopolitikai szankciós rezsimekre.',
+                actors: 'Kazakhstan Engineering, Aselsan & TUSAŞ (Törökország), Airbus (EU), Paramount (Dél-Afrika)',
+                actorTags: [{ text: 'Törökország (Aselsan/TUSAŞ)', cls: 'tr' }, { text: 'Nyugat (Airbus)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'def-semey',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Semey Engineering',
+                country: 'Kazahsztán',
+                coords: [50.41, 80.23],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Páncélozott harcjárművek (T-72, BMP, BTR) nagyjavítása, modernizálása és átalakítása',
+                significance: 'Kelet-Kazahsztán kulcsfontosságú szárazföldi haditechnikai nagyjavító bázisa, amely a kazah haderő nagyrészt szovjet/orosz eredetű páncélos flottájának harcképességét tartja fenn.',
+                vulnerability: 'Az orosz–ukrán háború miatti pótalkatrész-hiány és ellátási lánc szakadások; kényszerű átállás alternatív (török, izraeli, nyugati vagy hazai) optikai és tűzvezető rendszerekre.',
+                actors: 'Kazakhstan Engineering, kazah Védelmi Minisztérium',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (örökölt flotta)', cls: 'ru' }]
+            },
+            {
+                id: 'def-petropavl',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Petropavlovszk – Kirov Művek & Nehézgépgyár',
+                country: 'Kazahsztán',
+                coords: [54.87, 69.15],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Katonai rádióelektronika, híradástechnika, vasúti és kettős felhasználású nehézipari berendezések',
+                significance: 'Észak-Kazahsztán történelmi hadiipari és kettős felhasználású elektronikai központja, amely katonai kommunikációs rendszereket, speciális műszereket és olajipari berendezéseket egyaránt gyárt.',
+                vulnerability: 'Közvetlen földrajzi közelség az orosz határhoz, elöregedő szakember-állomány, illetve a kettős felhasználású elektronikai alkatrészek nemzetközi szankciós szűrése.',
+                actors: 'Kirov Plant, PZTM (Kazakhstan Engineering)',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (ipari szomszédság)', cls: 'ru' }]
+            },
+            {
+                id: 'def-uralsk',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Uralszk – Zenit Hajógyár & Gidropribor',
+                country: 'Kazahsztán',
+                coords: [51.23, 51.37],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Kaszpi-tengeri rakétás és járőrhajók (Bars-MO), tengerészeti és víz alatti rendszerek',
+                significance: 'Kazahsztán egyetlen stratégiai hadihajó-építő központja (az Urál folyón át kijárattal a Kaszpi-tengerre). A kaszpi-tengeri tengeri infrastruktúra (pl. Kasagan) védelméhez szükséges flotta gerincét építi; török haditengerészeti együttműködés is zajlik.',
+                vulnerability: 'Az Urál folyó és a Kaszpi-tenger drasztikus vízszintcsökkenése fizikailag korlátozza a megépített hajók lehajózhatóságát; külső függőség a hajómotoroktól és fegyverrendszerektől.',
+                actors: 'Zenit Uralsk, Gidropribor, ASFAT / török hajógyárak (együttműködés)',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Törökország', cls: 'tr' }]
+            },
+            {
+                id: 'def-karaganda',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Karaganda – Steel Manufacturing',
+                country: 'Kazahsztán',
+                coords: [49.75, 73.08],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Modern kézifegyver-lőszergyár (~30 millió db/év NATO és szovjet kaliberekben, Saryarka SEZ)',
+                significance: 'Közép-Ázsia egyik legkorszerűbb lőszergyára, amely nyugati/kanadai gyártósorokkal biztosítja a kazah fegyveres erők lőszer-önellátását mind a hagyományos, mind a nyugati kaliberekben.',
+                vulnerability: 'A lőpor- és gyutacs-alapanyagok (nitrocellulóz, rézötvözetek) globális szűkössége és az export-ellenőrzési rezsimek szigorodása a 2022 utáni világpiacon.',
+                actors: 'Steel Manufacturing, Waterbury Farrel (Kanada – technológia), Kazah Ipari Minisztérium',
+                actorTags: [{ text: 'Nyugat (Kanada)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'def-tashkent',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Taskent / Nurafshon – KRANTAS, Lochin UAV, EAS',
+                country: 'Üzbegisztán',
+                coords: [41.31, 69.28],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Arslon 8×8 és Tarlon 4×4 páncélozott járművek, Lochin pilóta nélküli repülők (UAV), EAS drónelhárító/EW rendszerek',
+                significance: 'Üzbegisztán dinamikusan bővülő, stratégiai autonómiát célzó hadiipari klasztere. Taskent tudatosan építi a hazai UAV-, páncélos- és elektronikai hadviselési képességeket török (Nurol Makina/Ejder Yalçın) és kínai (Wing Loong) együttműködésekkel kiegészítve.',
+                vulnerability: 'Részegység- és hajtáslánc-függőség külföldi beszállítóktól, korlátozott hazai sorozatgyártási méretgazdaságosság exportpiacok nélkül.',
+                actors: 'Üzbég Hadiipari Ügynökség, KRANTAS, Törökország (Nurol/Baykar), Kína (AVIC)',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Törökország', cls: 'tr' }, { text: 'Kína', cls: 'cn' }]
+            },
+            {
+                id: 'def-chirchiq',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Csircsik (Chirchiq) Repülőgép-javító Üzem (CHARZ)',
+                country: 'Üzbegisztán',
+                coords: [41.47, 69.58],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Mi-8/17, Mi-24 helikopterek és Szu-25 csatarepülőgépek nagyjavítása és avionikai modernizálása',
+                significance: 'A térség egyik legfontosabb katonai légijármű-karbantartó központja, amely nemcsak az üzbég légierőt, hanem regionális megrendelőket is kiszolgál. Modernizációs együttműködések indultak nyugati és török irányban is.',
+                vulnerability: 'A szovjet/orosz gyártmányú repülőgép- és helikopter-hajtóművek, valamint rotorlapátok pótlása az orosz–ukrán háború miatt jelentős ellátási szűk keresztmetszetet okoz.',
+                actors: 'CHARZ (Üzbegisztán), orosz/ukrán örökölt ellátási láncok, nyugati (Airbus) légierő-diverzifikáció',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Oroszország (örökölt)', cls: 'ru' }, { text: 'Nyugat', cls: 'west' }]
+            },
+            {
+                id: 'def-bishkek',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Biskek – Dasztan (Dastan) Üzem',
+                country: 'Kirgizisztán',
+                coords: [42.87, 74.60],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Torpedó- és haditengerészeti víz alatti fegyveralkatrészek, precíziós centrifugák',
+                significance: 'Különleges szovjet hadiipari örökség egy tengerpart nélküli államban: a VA-111 Skval és egyéb torpedórendszerek alkatrészeinek gyártója, szorosan kapcsolódva az Isszik-kul tavon működő orosz haditengerészeti tesztbázishoz (Karakol).',
+                vulnerability: 'Extrém egyoldalú orosz és indiai megrendelői függőség, nyugati szankciós kockázat a kettős felhasználású és haditengerészeti export miatt.',
+                actors: 'TNC Dastan (Kirgizisztán), Orosz Föderáció Haditengerészete / Roszoboronekszport',
+                actorTags: [{ text: 'Oroszország', cls: 'ru' }, { text: 'Kirgizisztán', cls: 'reg' }]
+            },
+            {
+                id: 'def-tursunzoda',
+                layer: 'defense',
+                subtype: 'defense',
+                name: 'Turszunzoda / Dusanbe – TALCO-Krantas & javítóbázis',
+                country: 'Tádzsikisztán',
+                coords: [38.51, 68.23],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Speciális és kettős felhasználású jármű-összeszerelés, regionális haditechnikai karbantartás',
+                significance: 'A tádzsik állami alumíniumipari óriás (TALCO) és az üzbég KRANTAS vegyesvállalatára, valamint a dusanbei javítóbázisokra épülő szerény, de stratégiai jelentőségű logisztikai és karbantartási háttér az afgán határ védelméhez.',
+                vulnerability: 'Önálló fegyvergyártási kapacitás hiánya; teljes külső haditechnikai függőség Oroszországtól (201. katonai bázis), Kínától, Irántól (Ababil-2 dróngyár Dusanbéban) és regionális partnerektől.',
+                actors: 'TALCO (Tádzsikisztán), KRANTAS (Üzbegisztán), orosz/kínai/iráni katonai együttműködés',
+                actorTags: [{ text: 'Regionális (TJ-UZ)', cls: 'reg' }, { text: 'Oroszország', cls: 'ru' }, { text: 'Kína / Irán', cls: 'cn' }]
+            },
+
+            /* ---------------- 6. KRITIKUS NYERSANYAGLELŐHELYEK ---------------- */
+            {
+                id: 'crm-chu-sarysu',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Csu–Szariszu és Szir-Darja Uránmedence',
+                country: 'Kazahsztán',
+                coords: [44.10, 67.80],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'A globális uránkitermelés ~40%-a (~21–23 ezer tonna U/év, ISR technológia)',
+                significance: 'A világ legfontosabb nukleáris nyersanyag-csomópontja. A Kazatomprom vegyesvállalatai révén egyszerre kritikus ellátója az európai, amerikai, kínai és orosz nukleáris fűtőanyag-ciklusnak.',
+                vulnerability: 'A nyugati piacokra történő szállításnál a Szentpétervár (orosz) és a Transz-Kaszpi útvonal közötti logisztikai egyensúlyozás, a kénsav-ellátás szűk keresztmetszetei, valamint a Roszatom-részesedések miatti nyugati szankciós nyomás.',
+                actors: 'Kazatomprom, Orano (Franciaország), Cameco (Kanada), CGN/CNNC (Kína), Roszatom (Oroszország)',
+                actorTags: [{ text: 'Nyugat (Orano/Cameco)', cls: 'west' }, { text: 'Kína (CGN/CNNC)', cls: 'cn' }, { text: 'Oroszország (Roszatom)', cls: 'ru' }]
+            },
+            {
+                id: 'crm-kuirektikol',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Kuirektikol Ritkaföldfém-lelőhely',
+                country: 'Kazahsztán',
+                coords: [49.40, 75.50],
+                status: 'Feltárás / fejlesztés alatt',
+                statusType: 'planned',
+                capacity: 'Becsült ~20–28 millió tonnás ritkaföldfém-potenciál (Karaganda régió, 2025-ös bejelentés)',
+                significance: 'A 2025-ben bejelentett hatalmas feltárás a világ egyik legnagyobb potenciális ritkaföldfém-tartaléka lehet (cér, lantán, neodímium, ittrium). Az EU (CRMA) és az USA stratégiai diverzifikációs fókuszában áll a kínai feldolgozási monopólium enyhítésére.',
+                vulnerability: 'A nyersérc kitermelése önmagában nem töri meg a kínai dominanciát: tőkeigényes, környezetvédelmileg érzékeny finomítási és elválasztási kapacitások kiépítésére, valamint nemzetközi szabványú (JORC) hitelesítésre van szükség.',
+                actors: 'Kazah Ipari Minisztérium, EU Kritikus Nyersanyag Partnerség, USA, nyugati/koreai bányacégek',
+                actorTags: [{ text: 'Nyugat (EU/USA fókusz)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'crm-zhezkazgan',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Zsezkazgan–Balhas Réz- és Réniummedence',
+                country: 'Kazahsztán',
+                coords: [47.78, 67.71],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Jelentős globális réz-, valamint stratégiai rénium- és ozmiumtermelés',
+                significance: 'Az energetikai átállás (villamoshálózatok) kulcsfémének számító réz mellett a zsezkazgani ércek mellékterméke a rendkívül ritka rénium (sugárhajtóművek szuperötvözetei!) és az ozmium-187, ami közvetlen hadiipari és repülőgépipari jelentőségű.',
+                vulnerability: 'Vízhiány a közép-kazahsztáni sztyeppeövezetben, a rézércek fokozatos fémtartalom-csökkenése és a szállítási útvonalak kitettsége.',
+                actors: 'Kazakhmys, Zhezkazganredmet (Kazahsztán), globális repülőgépipari piacok',
+                actorTags: [{ text: 'Kazahsztán', cls: 'reg' }, { text: 'Nyugat / Globális légipar', cls: 'west' }, { text: 'Kína (rézexport)', cls: 'cn' }]
+            },
+            {
+                id: 'crm-oskemen-ti',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Kelet-Kazahsztáni Ritkafém- és Titánövezet',
+                country: 'Kazahsztán',
+                coords: [49.84, 82.78],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'UKTMP (~26 ezer t/év repülőgépipari titán-szivacs, a világpiac ~15–20%-a) + magnézium, berillium, tantál, lítium-kutatás',
+                significance: 'Öszkemen (Uszty-Kamenogorszk) és környéke a nyugati repülőgépipar (Airbus, Boeing) egyik legfontosabb Oroszországon kívüli titánforrása az orosz VSMPO-AVISMA kiváltásában, emellett ígéretes lítium-lelőhelyek (pl. Bakennoye) is itt találhatók.',
+                vulnerability: 'Az ukrajnai háború utáni nyersanyag-beszerzési (ilmenit-koncentrátum) átrendeződés, valamint az energiaigényes kohászat áramellátási és logisztikai költségei.',
+                actors: 'UKTMP, Aubert & Duval / Airbus (EU), Boeing (USA), dél-koreai (KIGAM) lítium-kutatás',
+                actorTags: [{ text: 'Nyugat (Airbus/Boeing)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'crm-muruntau',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Muruntau és Navoi régió (Arany & Urán)',
+                country: 'Üzbegisztán',
+                coords: [41.50, 64.57],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'A világ egyik legnagyobb külszíni aranybányája (~2+ millió uncia/év) + globális Top 5 uránkitermelés',
+                significance: 'Üzbegisztán pénzügyi stabilitásának és nemzetközi tartalékainak alapköve (NMMC), egyben a Navoiyuran révén a világ egyik vezető uránexportőre, amely aktívan vonzza a francia (Orano) és japán nukleáris befektetőket.',
+                vulnerability: 'A Kizil-kum sivatag extrém vízhiánya, az arany- és uránbevételeknek való magas költségvetési kitettség, valamint a tengerpart nélküli uránexport tranzitkockázatai.',
+                actors: 'NMMC, Navoiyuran (Üzbegisztán), Orano (Franciaország), Itochu/JOGMEC (Japán), CNNC',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Nyugat / Japán (Orano)', cls: 'west' }, { text: 'Kína', cls: 'cn' }]
+            },
+            {
+                id: 'crm-almalyk',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Almalik (Almalyk / AGMK) réz- és ritkafém-komplexum',
+                country: 'Üzbegisztán',
+                coords: [40.85, 69.60],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Réz (Yoshlik-1 bővítéssel ~300–400 ezer t/év cél), molibdén, volfrám, rénium, arany',
+                significance: 'Üzbegisztán stratégiai színesfém- és ritkafém-bázisa. A Yoshlik-1 óriásbánya és az új 3. rézdúsító üzem révén Taskent az EU zöld átállási nyersanyag-partnerségének egyik kiemelt közép-ázsiai pillére.',
+                vulnerability: 'Hatalmas energia- és vízigény a bővítés során, magas tőkeköltség és környezeti terhelés a sűrűn lakott Taskent régió közvetlen közelében.',
+                actors: 'AGMK (Üzbegisztán), EU kritikus nyersanyag-partnerség, nyugati/orosz/kínai bányatechnológiai beszállítók',
+                actorTags: [{ text: 'Üzbegisztán', cls: 'reg' }, { text: 'Nyugat (EU CRMA)', cls: 'west' }]
+            },
+            {
+                id: 'crm-kumtor',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Kumtor aranybánya',
+                country: 'Kirgizisztán',
+                coords: [41.86, 78.19],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Magashegyi óriás aranybánya (~4000 m magasságban, Kirgizisztán GDP-jének ~8–10%-a)',
+                significance: 'Kirgizisztán legfontosabb gazdasági és költségvetési stratégiai eszköze, amelyet 2021–2022-ben teljes egészében államosítottak a kanadai Centerra Golddal szembeni hosszú vita lezárásaként.',
+                vulnerability: 'Extrém magashegyi gleccser- és környezeti kockázatok (permafroszt olvadása), beruházási bizalmi hatás az államosítás nyomán, és magas költségvetési egyoldalúság.',
+                actors: 'Kumtor Gold Company (Kirgiz állam), korábban Centerra Gold (Kanada)',
+                actorTags: [{ text: 'Kirgizisztán (állami)', cls: 'reg' }]
+            },
+            {
+                id: 'crm-kutessay',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Kutezzaj-II (Kutessay II) ritkaföldfém-lelőhely',
+                country: 'Kirgizisztán',
+                coords: [42.85, 76.08],
+                status: 'Újraindítás / fejlesztés alatt',
+                statusType: 'planned',
+                capacity: 'Nehéz ritkaföldfémek (HREE – diszprózium, terbium, ittrium) és berillium (Kalesay)',
+                significance: 'A szovjet korszakban a Szovjetunió nehéz ritkaföldfém-szükségletének jelentős részét fedezte. Mivel a nehéz ritkaföldfémek (hadiipari mágnesek, radarok, EV-motorok) piacán Kína szinte totális monopóliummal bír, Kutezzaj-II kiemelt geopolitikai figyelem tárgya.',
+                vulnerability: 'Hosszú jogi és befektetői viták, környezeti örökség (zagyterek), valamint a finomítási technológia és a nyugati/kínai finanszírozás közötti politikai döntési kényszer.',
+                actors: 'Kirgiz Kormány, nyugati/koreai és kínai befektetői érdeklődés',
+                actorTags: [{ text: 'Kirgizisztán', cls: 'reg' }, { text: 'Nyugat / Kína verseny', cls: 'west' }]
+            },
+            {
+                id: 'crm-anzob',
+                layer: 'crm',
+                subtype: 'crm',
+                name: 'Anzob (Zsidszikrut) Antimon- és Pamír-övezet',
+                country: 'Tádzsikisztán',
+                coords: [39.20, 68.85],
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: 'Antimon- és higanykitermelés (Tádzsikisztán a világ Top 2–3 antimon-termelője)',
+                significance: 'Az antimon kiemelt védelmi és félvezetőipari kritikus nyersanyag (lőszer-keményítés, infravörös optika, égésgátlók). Kína 2024-es antimon-exportkorlátozásai nyomán Tádzsikisztán globális stratégiai értéke ugrásszerűen megnőtt.',
+                vulnerability: 'A tádzsik bányászatban és feldolgozásban (pl. Talco Gold) domináns a kínai tőke- és felvásárlói jelenlét, így nyugati szempontból korlátozott a hozzáférés; emellett magas a hegyvidéki logisztikai kitettség.',
+                actors: 'Anzob GOK / TALCO Gold (tádzsik–kínai vegyesvállalatok, Tibet Huayu), USA (korábbi Comsup)',
+                actorTags: [{ text: 'Kína (erős jelenlét)', cls: 'cn' }, { text: 'Tádzsikisztán', cls: 'reg' }, { text: 'Nyugat (lőszerlánc-igény)', cls: 'west' }]
+            }
+        ],
+
+        /* ---------------- 4. KŐOLAJ- ÉS FÖLDGÁZVEZETÉKEK ---------------- */
+        pipelines: [
+            {
+                id: 'pipe-cpc',
+                layer: 'pipelines',
+                kind: 'oil',
+                name: 'CPC Kőolajvezeték (Kaszpi Csővezeték Konzorcium)',
+                countries: ['Kazahsztán'],
+                routeLabel: 'Tengiz → Atirau → Novorosszijszk (Fekete-tenger)',
+                coords: [[46.15, 53.40], [47.11, 51.92], [46.35, 48.05], [45.80, 44.50], [44.72, 37.77]],
+                color: '#ef4444',
+                weight: 4.5,
+                dashArray: null,
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~67–72 millió tonna/év (~1,4 millió hordó/nap); Kazahsztán olajexportjának ~80%-a',
+                significance: 'Közép-Ázsia gazdaságilag legfontosabb energia-artériája, amely a Tengiz, Kasagan és Karacsaganak olaját az európai és globális tengeri piacokra juttatja el.',
+                vulnerability: 'Kazahsztán legkritikusabb geopolitikai szűk keresztmetszete: orosz területen és fekete-tengeri terminálon halad át, így ki van téve moszkvai politikai nyomásgyakorlásnak, adminisztratív leállásoknak és a fekete-tengeri hadszíntér drón-/tengeri kockázatainak.',
+                actors: 'Oroszország / Transznyeft (31%), KazMunayGas (20,75%), Chevron (15%), Lukoil (12,5%), ExxonMobil, Eni',
+                actorTags: [{ text: 'Oroszország (tranzit)', cls: 'ru' }, { text: 'Nyugat (Chevron/Exxon)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'pipe-kz-cn-oil',
+                layer: 'pipelines',
+                kind: 'oil',
+                name: 'Kazahsztán–Kína kőolajvezeték',
+                countries: ['Kazahsztán'],
+                routeLabel: 'Atirau → Kenkijak → Kumkol → Ataszu → Alasankou (Kína)',
+                coords: [[47.11, 51.92], [48.90, 57.15], [46.40, 65.60], [48.68, 71.65], [45.17, 82.58]],
+                color: '#dc2626',
+                weight: 3.8,
+                dashArray: null,
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~20 millió tonna/év (ebből jelentős rész orosz tranzitolaj is)',
+                significance: 'Kazahsztán elsődleges keleti szárazföldi kőolaj-diverzifikációs útvonala, amely közvetlenül kapcsolja össze a kaszpi térséget Hszincsianggal, Oroszország megkerülésével.',
+                vulnerability: 'A nyugati szakasz (Atirau–Kenkijak) kapacitásbeli szűk keresztmetszetei és a vezetékben áramló orosz Rosznyeft-tranzitolaj aránya korlátozza, hogy rövid távon teljesen kiváltsa a CPC-t.',
+                actors: 'KazTransOil (Kazahsztán, 50%), CNPC (Kína, 50%), Rosznyeft (tranzit)',
+                actorTags: [{ text: 'Kína (CNPC)', cls: 'cn' }, { text: 'Kazahsztán', cls: 'reg' }, { text: 'Oroszország (tranzit)', cls: 'ru' }]
+            },
+            {
+                id: 'pipe-uzen-samara',
+                layer: 'pipelines',
+                kind: 'oil',
+                name: 'Uzen–Atirau–Szamara kőolajvezeték',
+                countries: ['Kazahsztán'],
+                routeLabel: 'Uzen → Atirau → Uralszk → Szamara (Druzhba csatlakozás)',
+                coords: [[43.33, 52.86], [47.11, 51.92], [51.23, 51.37], [53.20, 50.15]],
+                color: '#b91c1c',
+                weight: 2.8,
+                dashArray: null,
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~15 millió tonna/év (ebből 1,2–2 Mt/év közvetlen németországi/Schwedt szállítás)',
+                significance: 'Hagyományos északi exportfolyosó, amely az orosz Transznyeft és a Barátság (Druzhba) rendszeren keresztül 2023 óta kazah KEBCO olajjal látja el a kelet-németországi Schwedt finomítót, enyhítve az orosz olajembargó hatásait.',
+                vulnerability: 'Teljes mértékben az orosz csővezeték-üzemeltető (Transznyeft) engedélyeitől, kvótáitól és tranzitdíjaitól függ; magas politikai zsarolási potenciál.',
+                actors: 'KazTransOil, Transznyeft (Oroszország), Németország / EU (Schwedt finomító)',
+                actorTags: [{ text: 'Oroszország (Transznyeft)', cls: 'ru' }, { text: 'Nyugat (Németország)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'pipe-ca-cn-gas',
+                layer: 'pipelines',
+                kind: 'gas',
+                name: 'Közép-Ázsia–Kína földgázvezeték (A/B/C ág)',
+                countries: ['Türkmenisztán', 'Üzbegisztán', 'Kazahsztán'],
+                routeLabel: 'Galkinis/Bagtiyarlyk → Üzbegisztán → Dél-Kazahsztán → Horgosz (Kína)',
+                coords: [[37.23, 62.45], [39.10, 63.57], [40.13, 63.45], [41.30, 69.24], [42.34, 69.59], [42.90, 71.37], [43.25, 76.95], [44.20, 80.42]],
+                color: '#10b981',
+                weight: 4.4,
+                dashArray: null,
+                status: 'Aktív',
+                statusType: 'active',
+                capacity: '~55 milliárd m³/év (3 párhuzamos csővezeték; a D ág Kirgizisztán/Tádzsikisztán felé továbbra is késik)',
+                significance: 'Türkmenisztán állami bevételeinek fő artériája (~80%-os kínai exportfüggőség) és Kína szárazföldi energiabiztonságának alappillére, amely megkerüli a tengeri szűk keresztmetszeteket (Malaka-szoros).',
+                vulnerability: 'Kína egyoldalú árképzési alkuereje (monopszónia); téli hideghullámok idején a kazah és üzbég belső gázhiány gyakran feszültséget okoz a tranzit- és exportkötelezettségek teljesítésében.',
+                actors: 'CNPC (Kína), Turkmengaz, Uzbekneftegaz, QazaqGaz',
+                actorTags: [{ text: 'Kína (CNPC)', cls: 'cn' }, { text: 'Regionális (TM-UZ-KZ)', cls: 'reg' }]
+            },
+            {
+                id: 'pipe-cac-gas',
+                layer: 'pipelines',
+                kind: 'gas',
+                name: 'Közép-Ázsia–Központ (CAC) gázvezeték',
+                countries: ['Türkmenisztán', 'Üzbegisztán', 'Kazahsztán'],
+                routeLabel: 'Türkmenisztán ↔ Üzbegisztán ↔ Nyugat-Kazahsztán ↔ Oroszország',
+                coords: [[39.10, 63.57], [41.55, 60.63], [44.90, 56.00], [47.11, 51.92], [50.80, 51.10], [51.70, 50.50]],
+                color: '#14b8a6',
+                weight: 3.4,
+                dashArray: '8, 6',
+                status: 'Aktív (részben megfordított)',
+                statusType: 'active',
+                capacity: 'Eredetileg ~45–50 mrd m³/év; 2023 végétől fordított áramlással bővülő orosz szállítás (3 → ~11 mrd m³/év irány)',
+                significance: 'A szovjet korszak északi gázfolyosója, amely történelmi fordulaton ment keresztül: az európai piacot vesztő orosz Gazprom 2023 óta fordított irányban szállít rajta földgázt Kazahsztánon át Üzbegisztán (és Észak-Kazahsztán) ellátási hiányának pótlására.',
+                vulnerability: 'Az új „orosz gázunió” jellegű ellátási csatorna ismét növeli Üzbegisztán és Kazahsztán strukturális energetikai kitettségét Moszkva felé a téli csúcsidőszakokban.',
+                actors: 'Gazprom (Oroszország), QazaqGaz, UzGasTrade',
+                actorTags: [{ text: 'Oroszország (Gazprom)', cls: 'ru' }, { text: 'Regionális (KZ-UZ-TM)', cls: 'reg' }]
+            },
+            {
+                id: 'pipe-transcaspian',
+                layer: 'pipelines',
+                kind: 'caspian',
+                name: 'Transz-Kaszpi / Középső Folyosó energia-átkelő',
+                countries: ['Kazahsztán'],
+                routeLabel: 'Aktau kikötő (Kazahsztán) → Baku / Sangachal (Azerbajdzsán – BTC csatlakozás)',
+                coords: [[43.65, 51.16], [40.40, 49.87]],
+                color: '#3b82f6',
+                weight: 3.8,
+                dashArray: '7, 5',
+                status: 'Aktív (tankeres) / Távlati csővezeték',
+                statusType: 'active',
+                capacity: 'Jelenleg ~1,5–2,2 millió t/év kőolaj tankerekkel (cél: 5–20 Mt/év) + távlati Transz-Kaszpi gáz- és zöldkábel-koncepció',
+                significance: 'Az egyetlen nyugat felé tartó energia- és kereskedelmi folyosó, amely egyszerre kerüli meg Oroszországot és Iránt, közvetlen összeköttetést teremtve a Baku–Tbiliszi–Ceyhan (BTC) kőolajvezetékkel és az EU Déli Gázfolyosójával.',
+                vulnerability: 'Tankerflotta- és kikötői kapacitáskorlátok, a Kaszpi-tenger gyors apadása (kotrási kényszer Aktau és Kurik kikötőiben), valamint az orosz és iráni környezetvédelmi/jogi kifogások egy tenger alatti csővezeték ellen.',
+                actors: 'KazMunayGas, SOCAR (Azerbajdzsán), Törökország, EU Global Gateway',
+                actorTags: [{ text: 'Törökország / Azerbajdzsán', cls: 'tr' }, { text: 'Nyugat (EU)', cls: 'west' }, { text: 'Kazahsztán', cls: 'reg' }]
+            },
+            {
+                id: 'pipe-tapi',
+                layer: 'pipelines',
+                kind: 'gas',
+                name: 'TAPI földgázvezeték (Türkmenisztán–Afganisztán–Pakisztán–India)',
+                countries: ['Türkmenisztán'],
+                routeLabel: 'Galkinis → Serhetabat → Herát → Kandahár → Quetta / Fazilka',
+                coords: [[37.23, 62.45], [35.28, 62.35], [34.35, 62.20], [31.62, 65.71], [30.18, 66.97]],
+                color: '#34d399',
+                weight: 3.2,
+                dashArray: '3, 7',
+                status: 'Tervezett / részben épülő',
+                statusType: 'planned',
+                capacity: 'Tervezett 33 milliárd m³/év (~1814 km teljes hossz)',
+                significance: 'Türkmenisztán legambiciózusabb dél-ázsiai export-diverzifikációs terve, amely enyhítené a kínai piaci függőséget; 2024–2025-ben a türkmén–afgán határszakaszon (Serhetabat–Herát) szimbolikus és részleges építkezés indult.',
+                vulnerability: 'Súlyos biztonsági kockázatok Afganisztánban (ISIS-K fenyegetés, tálib kormányzat nemzetközi elszigeteltsége), a nyugati banki finanszírozás hiánya, valamint az indiai–pakisztáni geopolitikai feszültség.',
+                actors: 'TAPI Pipeline Company (Turkmengaz), Afganisztán (tálib hatóságok), Pakisztán, India, ADB',
+                actorTags: [{ text: 'Türkmenisztán', cls: 'reg' }, { text: 'Dél-Ázsia / Afganisztán', cls: 'cn' }]
+            }
+        ]
+    };
+
+    /* ==========================================================================
+       2. EGYEDI MAGAS KONTRASZTÚ SVG IKONOK (KÜLÖNBÖZŐ SZÍN + FORMA)
+       ========================================================================== */
+    function getCategorySvg(subtype, size = 26) {
+        switch (subtype) {
+            case 'nuclear':
+                // Borostyán/sárga hatszög sugárzás-trefoil szimbólummal
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="16,2 28.5,9 28.5,23 16,30 3.5,23 3.5,9" fill="#f59e0b" stroke="#0f172a" stroke-width="2.2"/>
+                    <circle cx="16" cy="16" r="2.2" fill="#0f172a"/>
+                    <path d="M16 12.2 L12.5 7.5 A6.8 6.8 0 0 1 19.5 7.5 Z" fill="#0f172a"/>
+                    <path d="M19.2 17.8 L24.8 18.2 A6.8 6.8 0 0 1 20.8 23.6 Z" fill="#0f172a"/>
+                    <path d="M12.8 17.8 L11.2 23.6 A6.8 6.8 0 0 1 7.2 18.2 Z" fill="#0f172a"/>
+                </svg>`;
+            case 'hydro':
+                // Ciánkék kör vízcsepp + villám szimbólummal
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="13.5" fill="#06b6d4" stroke="#0f172a" stroke-width="2.2"/>
+                    <path d="M16 7 C16 7 10 14.2 10 18.5 C10 21.8 12.7 24.5 16 24.5 C19.3 24.5 22 21.8 22 18.5 C22 14.2 16 7 16 7 Z" fill="#0f172a"/>
+                    <path d="M16.5 12.5 L13.5 17.5 H16.2 L15.4 21.5 L18.8 16.5 H16.1 Z" fill="#ecfeff"/>
+                </svg>`;
+            case 'thermal':
+                // Narancs lekerekített négyzet láng/energia szimbólummal
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="3.5" y="3.5" width="25" height="25" rx="6" fill="#f97316" stroke="#0f172a" stroke-width="2.2"/>
+                    <path d="M17.2 7.5 L10.5 17.2 H15.8 L14.5 24.5 L21.8 14.5 H16.5 Z" fill="#0f172a"/>
+                </svg>`;
+            case 'deposit':
+                // Arany rombusz (gyémánt) csepp/bánya szimbólummal
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="16,2 30,16 16,30 2,16" fill="#eab308" stroke="#0f172a" stroke-width="2.2"/>
+                    <path d="M16 9.2 C16 9.2 11.5 14.8 11.5 18 C11.5 20.5 13.5 22.5 16 22.5 C18.5 22.5 20.5 20.5 20.5 18 C20.5 14.8 16 9.2 16 9.2 Z" fill="#0f172a"/>
+                </svg>`;
+            case 'defense':
+                // Bíbor/lila pajzs csillaggal
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 2.5 L27.5 6.8 V15.2 C27.5 22.2 22.6 27.6 16 29.8 C9.4 27.6 4.5 22.2 4.5 15.2 V6.8 Z" fill="#a855f7" stroke="#0f172a" stroke-width="2.2"/>
+                    <polygon points="16,8.8 17.9,13.1 22.6,13.5 19,16.5 20.1,21.1 16,18.6 11.9,21.1 13,16.5 9.4,13.5 14.1,13.1" fill="#ffffff"/>
+                </svg>`;
+            case 'crm':
+                // Smaragdzöld/lime nyolcszög/kristály
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="10.5,3 21.5,3 29,10.5 29,21.5 21.5,29 10.5,29 3,21.5 3,10.5" fill="#84cc16" stroke="#0f172a" stroke-width="2.2"/>
+                    <polygon points="16,8.5 22.5,14.5 16,23.5 9.5,14.5" fill="#0f172a"/>
+                    <polyline points="9.5,14.5 16,16.2 22.5,14.5" fill="none" stroke="#84cc16" stroke-width="1.4"/>
+                </svg>`;
+            case 'pipelines':
+                // Vezeték réteg jelvény a vezérlőpanelbe
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="2" y="2" width="28" height="28" rx="6" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-width="1.6"/>
+                    <path d="M5 20 Q12 10 19 16 T27 11" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/>
+                    <path d="M5 24 Q13 17 20 21 T27 17" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 2"/>
+                </svg>`;
+            default:
+                return `<svg width="${size}" height="${size}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#38bdf8"/></svg>`;
+        }
+    }
+
+    function getCategoryMeta(layerId, subtype) {
+        if (layerId === 'nuclear') return { label: 'Atomerőmű / Nukleáris', color: '#f59e0b', bg: 'rgba(245,158,11,0.16)' };
+        if (layerId === 'power' && subtype === 'hydro') return { label: 'Vízerőmű', color: '#06b6d4', bg: 'rgba(6,182,212,0.16)' };
+        if (layerId === 'power' && subtype === 'thermal') return { label: 'Hőerőmű', color: '#f97316', bg: 'rgba(249,115,22,0.16)' };
+        if (layerId === 'deposits') return { label: 'Energetikai lelőhely', color: '#eab308', bg: 'rgba(234,179,8,0.16)' };
+        if (layerId === 'pipelines') return { label: 'Energia-vezeték', color: '#ef4444', bg: 'rgba(239,68,68,0.16)' };
+        if (layerId === 'defense') return { label: 'Hadiipari komplexum', color: '#a855f7', bg: 'rgba(168,85,247,0.16)' };
+        if (layerId === 'crm') return { label: 'Kritikus nyersanyag', color: '#84cc16', bg: 'rgba(132,204,22,0.16)' };
+        return { label: 'Objektum', color: '#38bdf8', bg: 'rgba(56,189,248,0.16)' };
+    }
+
+    /* ==========================================================================
+       3. ALKALMAZÁS ÁLLAPOT (STATE) ÉS TÉRKÉP INICIALIZÁLÁS
+       ========================================================================== */
+    const state = {
+        activeLayers: new Set(['nuclear', 'power', 'deposits', 'pipelines', 'defense', 'crm']),
+        activeCountries: new Set(DATA.countries.map(c => c.id)),
+        searchQuery: '',
+        selectedItem: null, // { type: 'site'|'pipeline', data: {...} }
+        activeBasemap: 'dark',
+        activeFocus: 'all'
+    };
+
+    let map;
+    let basemaps = {};
+    let currentBasemapLayer = null;
+    let satLabelsLayer = null;
+    let siteMarkersLayer = L.layerGroup();
+    let pipelineLayerGroup = L.layerGroup();
+    let highlightPipelineLayer = L.layerGroup();
+    let countryLabelsLayer = L.layerGroup();
+
+    const markerRegistry = new Map();   // site.id -> L.Marker
+    const pipelineRegistry = new Map(); // pipeline.id -> { visibleLine, hitLine, arrows }
+
+    /**
+     * Alkalmazás indítása DOM betöltése után, hibakezeléssel
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+        try {
+            initMap();
+            initUI();
+            renderMapData();
+
+            // Mobilon alapértelmezetten csukjuk össze a bal panelt, hogy a térkép látszódjon
+            if (window.innerWidth <= 920) {
+                toggleSidebar(false);
+            }
+        } catch (err) {
+            console.error('Térkép inicializálási hiba:', err);
+            showToast('Hiba történt a térkép betöltése közben. Kérjük, frissítse az oldalt.');
+        }
+    });
+
+    /**
+     * Leaflet térkép, alaptérképek és országfeliratok inicializálása
+     */
+    function initMap() {
+        map = L.map('map', {
+            center: [43.8, 66.5],
+            zoom: 5,
+            minZoom: 3,
+            maxZoom: 15,
+            zoomControl: false,
+            preferCanvas: false
+        });
+
+        // Zoom vezérlő jobb alsó sarokban, hogy ne zavarja a paneleket
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // 3 választható alaptérkép
+        basemaps = {
+            dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{y}/{x}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }),
+            topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; World Topo Map',
+                maxZoom: 18
+            }),
+            sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; World Imagery',
+                maxZoom: 18
+            })
+        };
+
+        // Műholdas nézethez finom címkeréteg
+        satLabelsLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{y}/{x}{r}.png', {
+            subdomains: 'abcd',
+            maxZoom: 19,
+            opacity: 0.85
+        });
+
+        currentBasemapLayer = basemaps.dark.addTo(map);
+
+        // Rétegcsoportok hozzáadása helyes Z-sorrendben
+        countryLabelsLayer.addTo(map);
+        highlightPipelineLayer.addTo(map);
+        pipelineLayerGroup.addTo(map);
+        siteMarkersLayer.addTo(map);
+
+        // Tiszta ország- és tengerfeliratok elhelyezése
+        DATA.countries.forEach(c => {
+            L.marker(c.labelCoords, {
+                interactive: false,
+                icon: L.divIcon({
+                    className: 'country-label-icon',
+                    html: `<div class="country-label-text">${c.id}</div>`,
+                    iconSize: [0, 0]
+                })
+            }).addTo(countryLabelsLayer);
+        });
+
+        L.marker([42.0, 50.8], {
+            interactive: false,
+            icon: L.divIcon({
+                className: 'country-label-icon',
+                html: `<div class="country-label-text sea">KASZPI-TENGER</div>`,
+                iconSize: [0, 0]
+            })
+        }).addTo(countryLabelsLayer);
+
+        // Üres térképfelületre kattintva zárjuk be az adatlapot
+        map.on('click', () => {
+            closeDossier();
+        });
+    }
+
+    /* ==========================================================================
+       4. FELHASZNÁLÓI FELÜLET (UI) VEZÉRLŐK ÉPÍTÉSE
+       ========================================================================== */
+    function initUI() {
+        // Jelmagyarázat sub-ikonok
+        document.getElementById('legendHydroIcon').innerHTML = getCategorySvg('hydro', 20);
+        document.getElementById('legendThermalIcon').innerHTML = getCategorySvg('thermal', 20);
+
+        // Fókusz-nézet gombok (asztali + mobil sáv)
+        const desktopFocus = document.getElementById('desktopFocusBar');
+        const mobileFocus = document.getElementById('mobileFocusBar');
+
+        DATA.focusViews.forEach(fv => {
+            const createBtn = () => {
+                const btn = document.createElement('button');
+                btn.className = `focus-btn${fv.id === state.activeFocus ? ' active' : ''}`;
+                btn.dataset.focus = fv.id;
+                btn.innerHTML = `<span class="focus-dot" style="background:${fv.dot}"></span>${fv.label}`;
+                btn.addEventListener('click', () => applyFocusView(fv));
+                return btn;
+            };
+            desktopFocus.appendChild(createBtn());
+            mobileFocus.appendChild(createBtn());
+        });
+
+        // Alaptérkép választó események
+        document.querySelectorAll('.basemap-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchBasemap(btn.dataset.basemap));
+        });
+
+        // Bal oldali panel összecsukása
+        document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+            const sidebar = document.getElementById('sidebar');
+            toggleSidebar(sidebar.classList.contains('collapsed'));
+        });
+
+        // Országszűrő gombok generálása
+        const chipsContainer = document.getElementById('countryChips');
+        DATA.countries.forEach(c => {
+            const chip = document.createElement('button');
+            chip.className = 'country-chip active';
+            chip.dataset.country = c.id;
+            chip.innerHTML = `<span>${c.id}</span><span class="country-code">${c.code}</span>`;
+            chip.addEventListener('click', () => {
+                if (state.activeCountries.has(c.id)) {
+                    if (state.activeCountries.size > 1) {
+                        state.activeCountries.delete(c.id);
+                    } else {
+                        // Ha az utolsóra kattint, állítsuk vissza az összeset
+                        DATA.countries.forEach(x => state.activeCountries.add(x.id));
+                    }
+                } else {
+                    state.activeCountries.add(c.id);
+                }
+                syncCountryChipsUI();
+                renderMapData();
+            });
+            chipsContainer.appendChild(chip);
+        });
+
+        // "Mind" országszűrő gomb
+        document.getElementById('toggleAllCountriesBtn').addEventListener('click', () => {
+            DATA.countries.forEach(c => state.activeCountries.add(c.id));
+            syncCountryChipsUI();
+            renderMapData();
+        });
+
+        // Tematikus réteg kapcsolók generálása
+        const layerList = document.getElementById('layerList');
+        DATA.layersMeta.forEach(l => {
+            const row = document.createElement('div');
+            row.className = 'layer-item';
+            row.dataset.layer = l.id;
+            const iconType = l.id === 'power' ? 'hydro' : (l.id === 'deposits' ? 'deposit' : l.id);
+            row.innerHTML = `
+                <div class="layer-item-left">
+                    <div class="layer-svg-badge">${getCategorySvg(iconType, 22)}</div>
+                    <div class="layer-text">
+                        <span class="layer-name">${l.name}</span>
+                        <span class="layer-desc">${l.shortDesc}</span>
+                    </div>
+                </div>
+                <div class="layer-item-right">
+                    <span class="layer-count" id="count-${l.id}">0</span>
+                    <div class="toggle-pill"></div>
+                </div>
+            `;
+            row.addEventListener('click', () => {
+                if (state.activeLayers.has(l.id)) {
+                    state.activeLayers.delete(l.id);
+                } else {
+                    state.activeLayers.add(l.id);
+                }
+                syncLayersUI();
+                renderMapData();
+            });
+            layerList.appendChild(row);
+        });
+
+        // Összes réteg be/ki gomb
+        document.getElementById('toggleAllLayersBtn').addEventListener('click', () => {
+            const allOn = state.activeLayers.size === DATA.layersMeta.length;
+            if (allOn) {
+                state.activeLayers.clear();
+            } else {
+                DATA.layersMeta.forEach(l => state.activeLayers.add(l.id));
+            }
+            syncLayersUI();
+            renderMapData();
+        });
+
+        // Élő szöveges kereső
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+        searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('visible', state.searchQuery.length > 0);
+            renderMapData();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            state.searchQuery = '';
+            clearSearchBtn.classList.remove('visible');
+            renderMapData();
+            searchInput.focus();
+        });
+
+        // Alaphelyzet gomb
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+            state.searchQuery = '';
+            searchInput.value = '';
+            clearSearchBtn.classList.remove('visible');
+            DATA.countries.forEach(c => state.activeCountries.add(c.id));
+            DATA.layersMeta.forEach(l => state.activeLayers.add(l.id));
+            syncCountryChipsUI();
+            syncLayersUI();
+            closeDossier();
+            applyFocusView(DATA.focusViews[0]);
+            renderMapData();
+            showToast('Minden szűrő és a nézet visszaállítva.');
+        });
+
+        // Jobb oldali adatlap bezárása + közelítés gomb
+        document.getElementById('closeDossierBtn').addEventListener('click', closeDossier);
+        document.getElementById('zoomToSelectedBtn').addEventListener('click', zoomToSelected);
+
+        // Escape billentyű bezárja az adatlapot
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDossier();
+        });
+
+        // CSV Export gomb
+        document.getElementById('exportCsvBtn').addEventListener('click', exportDataToCsv);
+    }
+
+    function toggleSidebar(open) {
+        const sidebar = document.getElementById('sidebar');
+        const btn = document.getElementById('toggleSidebarBtn');
+        sidebar.classList.toggle('collapsed', !open);
+        btn.classList.toggle('active', open);
+    }
+
+    function syncCountryChipsUI() {
+        document.querySelectorAll('.country-chip').forEach(chip => {
+            chip.classList.toggle('active', state.activeCountries.has(chip.dataset.country));
+        });
+    }
+
+    function syncLayersUI() {
+        document.querySelectorAll('.layer-item').forEach(item => {
+            item.classList.toggle('inactive', !state.activeLayers.has(item.dataset.layer));
+        });
+        const allBtn = document.getElementById('toggleAllLayersBtn');
+        allBtn.textContent = state.activeLayers.size === DATA.layersMeta.length ? 'Összes ki' : 'Összes be';
+    }
+
+    /**
+     * Alaptérkép váltása (Sötét / Topográfiai / Műholdas)
+     */
+    function switchBasemap(key) {
+        if (!basemaps[key] || state.activeBasemap === key) return;
+        state.activeBasemap = key;
+
+        if (currentBasemapLayer) map.removeLayer(currentBasemapLayer);
+        if (map.hasLayer(satLabelsLayer)) map.removeLayer(satLabelsLayer);
+
+        currentBasemapLayer = basemaps[key].addTo(map);
+        if (key === 'sat') {
+            satLabelsLayer.addTo(map);
+        }
+
+        document.querySelectorAll('.basemap-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.basemap === key);
+        });
+    }
+
+    /**
+     * Fókusz-nézetre ugrás (flyTo animációval)
+     */
+    function applyFocusView(fv) {
+        state.activeFocus = fv.id;
+        document.querySelectorAll('.focus-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.focus === fv.id);
+        });
+        map.flyTo(fv.center, fv.zoom, { duration: 1.05, easeLinearity: 0.25 });
+    }
+
+    /* ==========================================================================
+       5. SZŰRÉS ÉS TÉRKÉPI MEGJELENÍTÉS (MARKEREK + VEZETÉKEK + IRÁNYNYILAK)
+       ========================================================================== */
+    function matchesSearch(item) {
+        if (!state.searchQuery) return true;
+        const haystack = [
+            item.name,
+            item.country || (item.countries ? item.countries.join(' ') : ''),
+            item.status,
+            item.capacity,
+            item.significance,
+            item.vulnerability,
+            item.actors,
+            item.routeLabel || ''
+        ].join(' ').toLowerCase();
+        return haystack.includes(state.searchQuery);
+    }
+
+    function renderMapData() {
+        siteMarkersLayer.clearLayers();
+        pipelineLayerGroup.clearLayers();
+        markerRegistry.clear();
+        pipelineRegistry.clear();
+
+        const layerCounts = { nuclear: 0, power: 0, deposits: 0, pipelines: 0, defense: 0, crm: 0 };
+        let visibleSitesCount = 0;
+        let visiblePipelinesCount = 0;
+
+        // 1. Pontszerű objektumok renderelése
+        DATA.sites.forEach(site => {
+            const countryOk = state.activeCountries.has(site.country);
+            const searchOk = matchesSearch(site);
+            if (countryOk && searchOk) {
+                layerCounts[site.layer]++;
+            }
+
+            if (!state.activeLayers.has(site.layer) || !countryOk || !searchOk) return;
+
+            visibleSitesCount++;
+            const isSelected = state.selectedItem && state.selectedItem.type === 'site' && state.selectedItem.data.id === site.id;
+
+            const icon = L.divIcon({
+                className: 'custom-marker-wrapper',
+                html: `<div class="marker-pin${isSelected ? ' selected' : ''}" data-id="${site.id}">${getCategorySvg(site.subtype, 26)}</div>`,
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+
+            const marker = L.marker(site.coords, { icon, zIndexOffset: isSelected ? 600 : 100 });
+
+            // Lebegő előnézeti tooltip
+            marker.bindTooltip(
+                `<strong>${site.name}</strong><span class="tooltip-sub">${site.country} • ${site.status}</span>`,
+                { direction: 'top', offset: [0, -14], className: 'osint-tooltip', opacity: 0.98 }
+            );
+
+            // Kattintásra jobb oldali elemzői adatlap megnyitása
+            marker.on('click', (e) => {
+                L.DomEvent.stopPropagation(e);
+                selectItem('site', site);
+            });
+
+            marker.addTo(siteMarkersLayer);
+            markerRegistry.set(site.id, marker);
+        });
+
+        // 2. Vonalas elemek (kőolaj- és földgázvezetékek) renderelése
+        DATA.pipelines.forEach(pipe => {
+            const countryOk = pipe.countries.some(c => state.activeCountries.has(c));
+            const searchOk = matchesSearch(pipe);
+            if (countryOk && searchOk) {
+                layerCounts.pipelines++;
+            }
+
+            if (!state.activeLayers.has('pipelines') || !countryOk || !searchOk) return;
+
+            visiblePipelinesCount++;
+            const isSelected = state.selectedItem && state.selectedItem.type === 'pipeline' && state.selectedItem.data.id === pipe.id;
+
+            // Látható stílusozott vezeték
+            const visibleLine = L.polyline(pipe.coords, {
+                color: pipe.color,
+                weight: isSelected ? pipe.weight + 2.5 : pipe.weight,
+                opacity: isSelected ? 1 : 0.86,
+                dashArray: pipe.dashArray,
+                lineCap: 'round',
+                lineJoin: 'round',
+                interactive: false
+            }).addTo(pipelineLayerGroup);
+
+            // Láthatatlan széles kattintási sáv (mobilon és asztalon is könnyű eltalálni)
+            const hitLine = L.polyline(pipe.coords, {
+                color: '#ffffff',
+                weight: 16,
+                opacity: 0,
+                interactive: true
+            }).addTo(pipelineLayerGroup);
+
+            hitLine.bindTooltip(
+                `<strong>${pipe.name}</strong><span class="tooltip-sub">${pipe.routeLabel}</span>`,
+                { sticky: true, className: 'osint-tooltip', opacity: 0.98 }
+            );
+
+            hitLine.on('mouseover', () => {
+                if (!(state.selectedItem && state.selectedItem.data.id === pipe.id)) {
+                    visibleLine.setStyle({ weight: pipe.weight + 2, opacity: 1 });
+                }
+            });
+
+            hitLine.on('mouseout', () => {
+                if (!(state.selectedItem && state.selectedItem.data.id === pipe.id)) {
+                    visibleLine.setStyle({ weight: pipe.weight, opacity: 0.86 });
+                }
+            });
+
+            hitLine.on('click', (e) => {
+                L.DomEvent.stopPropagation(e);
+                selectItem('pipeline', pipe);
+            });
+
+            // Iránynyilak elhelyezése a vezeték szegmenseinek felezőpontjain
+            const arrows = addPipelineArrows(pipe);
+            pipelineRegistry.set(pipe.id, { visibleLine, hitLine, arrows });
+        });
+
+        // Statisztikák és rétegszámlálók frissítése
+        document.getElementById('statSites').textContent = visibleSitesCount;
+        document.getElementById('statPipelines').textContent = visiblePipelinesCount;
+        document.getElementById('statCountries').textContent = state.activeCountries.size;
+
+        Object.keys(layerCounts).forEach(k => {
+            const el = document.getElementById(`count-${k}`);
+            if (el) el.textContent = layerCounts[k];
+        });
+
+        // Ha van kijelölt vezeték, frissítsük a kiemelését
+        refreshPipelineHighlight();
+    }
+
+    /**
+     * Apró SVG iránynyilak generálása a vezetékekre a szállítási irány jelzésére
+     */
+    function addPipelineArrows(pipe) {
+        const arrows = [];
+        const pts = pipe.coords;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const midLat = (p1[0] + p2[0]) / 2;
+            const midLng = (p1[1] + p2[1]) / 2;
+
+            // Közelítő irányszög Merkátor-korrekcióval
+            const dy = p2[0] - p1[0];
+            const dx = (p2[1] - p1[1]) * Math.cos((midLat * Math.PI) / 180);
+            const angleDeg = (Math.atan2(dx, dy) * 180) / Math.PI; // 0 = Észak, 90 = Kelet
+
+            const arrowMarker = L.marker([midLat, midLng], {
+                interactive: false,
+                icon: L.divIcon({
+                    className: 'pipeline-arrow-icon',
+                    html: `<svg width="14" height="14" viewBox="0 0 14 14" style="transform: rotate(${angleDeg.toFixed(1)}deg); display:block;">
+                        <polygon points="7,1 12,11 7,8.5 2,11" fill="${pipe.color}" stroke="#0b1120" stroke-width="1.2"/>
+                    </svg>`,
+                    iconSize: [14, 14],
+                    iconAnchor: [7, 7]
+                })
+            }).addTo(pipelineLayerGroup);
+
+            arrows.push(arrowMarker);
+        }
+        return arrows;
+    }
+
+    /* ==========================================================================
+       6. KIVÁLASZTÁS ÉS JOBB OLDALI ELEMZŐI ADATLAP (DOSSIER)
+       ========================================================================== */
+    function selectItem(type, item) {
+        state.selectedItem = { type, data: item };
+
+        // Kijelölés vizuális frissítése a markereken
+        document.querySelectorAll('.marker-pin.selected').forEach(el => el.classList.remove('selected'));
+        if (type === 'site') {
+            const pin = document.querySelector(`.marker-pin[data-id="${item.id}"]`);
+            if (pin) pin.classList.add('selected');
+        }
+
+        // Kijelölt vezeték kiemelése
+        refreshPipelineHighlight();
+
+        // Adatlap feltöltése
+        const catMeta = getCategoryMeta(item.layer, item.subtype);
+        const badgesEl = document.getElementById('dossierBadges');
+        badgesEl.innerHTML = `
+            <span class="cat-badge" style="color:${catMeta.color}; background:${catMeta.bg}; border-color:${catMeta.color}55;">
+                ${catMeta.label}
+            </span>
+            <span class="status-badge ${item.statusType || ''}">${item.status}</span>
+        `;
+
+        document.getElementById('dossierTitle').textContent = item.name;
+
+        const countryLabel = type === 'site' ? item.country : item.countries.join(' • ');
+        const metaEl = document.getElementById('dossierMeta');
+        metaEl.innerHTML = `
+            <span>📍 ${countryLabel}</span>
+            ${type === 'pipeline' ? `<span>• ${item.routeLabel}</span>` : ''}
+        `;
+
+        const actorTagsHtml = (item.actorTags || [])
+            .map(t => `<span class="actor-tag ${t.cls}">${t.text}</span>`)
+            .join('');
+
+        document.getElementById('dossierBody').innerHTML = `
+            <div class="dossier-section">
+                <div class="dossier-section-label">Kapacitás / Műszaki specifikáció</div>
+                <div class="dossier-spec">${item.capacity}</div>
+            </div>
+
+            <div class="dossier-section">
+                <div class="dossier-section-label">Biztonságpolitikai és geopolitikai jelentőség</div>
+                <div class="dossier-text">${item.significance}</div>
+            </div>
+
+            <div class="dossier-section risk">
+                <div class="dossier-section-label">⚠ Stratégiai sérülékenység és kockázatok</div>
+                <div class="dossier-text">${item.vulnerability}</div>
+            </div>
+
+            <div class="dossier-section">
+                <div class="dossier-section-label">Kulcsszereplők &amp; Külső függőségek</div>
+                <div class="dossier-text">${item.actors}</div>
+                <div class="actor-tags">${actorTagsHtml}</div>
+            </div>
+        `;
+
+        // Koordináta lábléc
+        const footCoords = document.getElementById('dossierCoordsFoot');
+        if (type === 'site') {
+            footCoords.textContent = `${item.coords[0].toFixed(2)}° É, ${item.coords[1].toFixed(2)}° K`;
+        } else {
+            footCoords.textContent = `${item.coords.length} csomópontos útvonal`;
+        }
+
+        // Panel megnyitása
+        document.getElementById('dossierPanel').classList.add('open');
+
+        // Mobilon csukjuk be a bal oldali panelt, ha nyitva van, hogy ne fedjék egymást
+        if (window.innerWidth <= 920) {
+            toggleSidebar(false);
+        }
+    }
+
+    function refreshPipelineHighlight() {
+        highlightPipelineLayer.clearLayers();
+        pipelineRegistry.forEach((reg, id) => {
+            const pipeData = DATA.pipelines.find(p => p.id === id);
+            if (!pipeData) return;
+            const isSel = state.selectedItem && state.selectedItem.type === 'pipeline' && state.selectedItem.data.id === id;
+            reg.visibleLine.setStyle({
+                weight: isSel ? pipeData.weight + 2.5 : pipeData.weight,
+                opacity: isSel ? 1 : 0.86
+            });
+            if (isSel) {
+                L.polyline(pipeData.coords, {
+                    color: '#ffffff',
+                    weight: pipeData.weight + 8,
+                    opacity: 0.35,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    interactive: false
+                }).addTo(highlightPipelineLayer);
+                reg.visibleLine.bringToFront();
+            }
+        });
+    }
+
+    function closeDossier() {
+        document.getElementById('dossierPanel').classList.remove('open');
+        document.querySelectorAll('.marker-pin.selected').forEach(el => el.classList.remove('selected'));
+        state.selectedItem = null;
+        refreshPipelineHighlight();
+    }
+
+    function zoomToSelected() {
+        if (!state.selectedItem) return;
+        if (state.selectedItem.type === 'site') {
+            map.flyTo(state.selectedItem.data.coords, 8, { duration: 0.9 });
+        } else {
+            const bounds = L.latLngBounds(state.selectedItem.data.coords);
+            map.flyToBounds(bounds, { padding: [70, 70], duration: 0.9 });
+        }
+    }
+
+    /* ==========================================================================
+       7. CSV ADATBÁZIS EXPORT (UTF-8 BOM – GOOGLE SHEETS / EXCEL KOMPATIBILIS)
+       ========================================================================== */
+    function escapeCsv(val) {
+        const str = (val === null || val === undefined) ? '' : String(val);
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    function exportDataToCsv() {
+        try {
+            const headers = [
+                'Típus',
+                'Kategória',
+                'Név',
+                'Ország(ok)',
+                'Státusz',
+                'Koordináták / Útvonal',
+                'Kapacitás / Specifikáció',
+                'Biztonságpolitikai jelentőség',
+                'Sérülékenység és kockázatok',
+                'Kulcsszereplők / Külső függőségek'
+            ];
+
+            const rows = [headers.map(escapeCsv).join(';')];
+
+            // Objektumok sorai
+            DATA.sites.forEach(s => {
+                const cat = getCategoryMeta(s.layer, s.subtype).label;
+                rows.push([
+                    'Objektum',
+                    cat,
+                    s.name,
+                    s.country,
+                    s.status,
+                    `${s.coords[0]}, ${s.coords[1]}`,
+                    s.capacity,
+                    s.significance,
+                    s.vulnerability,
+                    s.actors
+                ].map(escapeCsv).join(';'));
+            });
+
+            // Vezetékek sorai
+            DATA.pipelines.forEach(p => {
+                rows.push([
+                    'Vezeték',
+                    p.kind === 'oil' ? 'Kőolajvezeték' : (p.kind === 'gas' ? 'Földgázvezeték' : 'Transz-Kaszpi folyosó'),
+                    p.name,
+                    p.countries.join(', '),
+                    p.status,
+                    p.routeLabel,
+                    p.capacity,
+                    p.significance,
+                    p.vulnerability,
+                    p.actors
+                ].map(escapeCsv).join(';'));
+            });
+
+            // UTF-8 BOM hozzáfűzése a magyar ékezetes Excel/Google Sheets megnyitáshoz
+            const csvContent = '\uFEFF' + rows.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'kozep_azsia_strategiai_atlasz_adatbazis.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`CSV export sikeres (${DATA.sites.length} objektum + ${DATA.pipelines.length} vezeték).`);
+        } catch (err) {
+            console.error('CSV export hiba:', err);
+            showToast('Nem sikerült a CSV exportálása.');
+        }
+    }
+
+    /* ==========================================================================
+       8. TOAST ÉRTESÍTÉS (NEM BLOKKOLÓ VISSZAJELZÉS)
+       ========================================================================== */
+    let toastTimer = null;
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.classList.remove('visible');
+        }, 3200);
+    }
+    </script>
+</body>
+</html>
+```
